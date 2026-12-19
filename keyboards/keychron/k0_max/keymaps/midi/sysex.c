@@ -9,7 +9,7 @@
 #include "engine.h"
 #include "lights.h"
 
-#define STATE_SIZE 8
+#define STATE_SIZE 10
 
 static uint8_t      in[K0_FRAME];
 static uint16_t     in_count;
@@ -87,6 +87,8 @@ static void state(uint8_t *s) {
     s[5] = p->channel;
     s[6] = k0_latch();
     s[7] = k0_port_mode();
+    s[8] = k0_chord_mods() >> 7;
+    s[9] = k0_chord_mods() & 0x7F;
 }
 
 static void send_state(void) {

@@ -88,6 +88,9 @@ body > .panel { margin-top: 16px; }
 .key.pad { background: var(--pad); }
 .key.pad.root { background: var(--pad-root); }
 .key.empty .does { color: var(--key-muted); font-weight: 400; }
+.key.on { background: var(--accent); color: var(--on-accent); }
+.key.on .legend, .key.on .held { color: var(--on-accent); }
+.fields .mods { font-weight: 600; color: var(--accent); }
 .key.selected { outline: 3px solid var(--accent); outline-offset: 1px; }
 .key.knob { border-radius: 50%; }
 .key.knob .legend { left: 0; right: 0; top: 9px; }

@@ -458,12 +458,19 @@ static uint8_t pad_chord(uint8_t pad, uint8_t quality, uint16_t bits, uint8_t *n
     return count;
 }
 
+uint16_t k0_chord_mods(void) {
+    static const uint16_t qualities[] = {
+        [Q_NONE] = 0, [Q_MAJOR] = B(CM_MAJOR), [Q_MINOR] = B(CM_MINOR), [Q_SUS4] = B(CM_SUS), [Q_SUS2] = B(CM_SUS) | K0_MOD_SUS2, [Q_DIM] = B(CM_DIM),
+    };
+    uint16_t bits;
+    uint8_t  quality = mods_now(&bits);
+    return bits | qualities[quality];
+}
+
 bool k0_key_lit(uint8_t slot) {
     if (slot >= K0_KEYS || profile.slots[slot].tap.type != ACT_CHORD_MOD) return false;
-    uint16_t bits;
-    uint8_t  quality = mods_now(&bits), mod = profile.slots[slot].tap.a;
-    if (mod >= CM_SEVENTH) return mod < K0_CHORD_MODS && (bits & B(mod));
-    return mod == CM_SUS ? quality == Q_SUS4 || quality == Q_SUS2 : quality == (mod == CM_DIM ? Q_DIM : Q_MAJOR + mod);
+    uint8_t mod = profile.slots[slot].tap.a;
+    return mod < K0_CHORD_MODS && (k0_chord_mods() & B(mod));
 }
 
 uint8_t k0_pad_notes(uint8_t pad, uint8_t *notes) {

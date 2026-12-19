@@ -26,7 +26,7 @@ OK, UNKNOWN, LENGTH, VALUE, CHECKSUM, WRONG_PROTOCOL = range(6)
 LIVE, PADS, CONTROLS, ALL, DOWN, UP = 0x7F, 0x7D, 0x7E, 0x7F, 0x7E, 0x7F
 SEL_PROFILE, SEL_LAYOUT, SEL_SCALE, SEL_ROOT, SEL_OCTAVE, SEL_CHANNEL, SEL_MODE = range(7)
 LEDS = 26
-STATE_NAMES = ("profile", "layout", "scale", "root", "octave", "channel", "latch", "mode")
+STATE_NAMES = ("profile", "layout", "scale", "root", "octave", "channel", "latch", "mode", "chord_mods_high", "chord_mods")
 
 
 def pack(data):

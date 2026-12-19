@@ -250,6 +250,11 @@ void k0_release_all(void);
 // holds K0_KEY_NOTES. Returns how many; notes out of MIDI's range are left out.
 uint8_t k0_pad_notes(uint8_t pad, uint8_t *notes);
 
+// The chord modifiers that are on (held or left on): a bit for each of enum k0_chord_mod, and
+// K0_MOD_SUS2 beside the bit of CM_SUS where sus is sus2.
+#define K0_MOD_SUS2 (1u << K0_CHORD_MODS)
+uint16_t k0_chord_mods(void);
+
 // Whether the key at a slot is a chord modifier that is on (held or left on), for its light.
 bool k0_key_lit(uint8_t slot);
 

@@ -136,7 +136,7 @@ int main(void) {
     // Identify: what the numpad is and how much it holds.
     start();
     send(CMD_IDENTIFY, -1);
-    got("identify", "f0 7d 01 01 01 00 06 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
+    got("identify", "f0 7d 01 01 01 00 07 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
     is("the profile size it reports", reply[12] << 7 | reply[13], sizeof(k0_profile_t));
     is("the storage size it reports", reply[14] << 7 | reply[15], K0_STORAGE_SIZE);
 
@@ -164,7 +164,7 @@ int main(void) {
     // State: asked for, and reported on change once the host wants that.
     start();
     send(CMD_STATE, -1);
-    got("state", "f0 7d 01 02 00 00 00 00 05 01 00 00 f7");
+    got("state", "f0 7d 01 02 00 00 00 00 05 01 00 00 00 00 f7");
     tap(S_M1, 0); // octave up
     replies = reply_size = 0;
     k0_sysex_tick();
@@ -179,13 +179,13 @@ int main(void) {
     tap(S_DOT, 300);   // latch
     mode = 1;
     k0_sysex_tick();
-    got("a change is reported", "f0 7d 01 02 00 00 01 00 07 01 01 01 f7");
+    got("a change is reported", "f0 7d 01 02 00 00 01 00 07 01 01 01 00 00 f7");
     replies = reply_size = 0;
     k0_sysex_tick();
     got("once", "");
     tap(S_M3, 400); // next profile
     k0_sysex_tick();
-    got("a change of profile too", "f0 7d 01 02 01 01 00 00 05 01 01 01 f7");
+    got("a change of profile too", "f0 7d 01 02 01 01 00 00 05 01 01 01 00 00 f7");
     send(CMD_PUSH, 0, -1);
     tap(S_M3, 500);
     replies = reply_size = 0;
@@ -207,7 +207,7 @@ int main(void) {
         acked("select past the end", CMD_SELECT, ST_VALUE);
     }
     send(CMD_STATE, -1);
-    got("all selected", "f0 7d 01 02 04 03 04 09 03 0a 00 01 f7");
+    got("all selected", "f0 7d 01 02 04 03 04 09 03 0a 00 01 00 00 f7");
     send(CMD_PRESS, S_P1, 1, -1);
     acked("press: not as a number pad", CMD_PRESS, ST_VALUE);
     send(CMD_SELECT, SEL_MODE, 0, -1);
@@ -222,9 +222,26 @@ int main(void) {
     send(CMD_SELECT, SEL_PROFILE, K0_SEL_DOWN, -1);
     send(CMD_SELECT, SEL_ROOT, K0_SEL_UP, -1);
     send(CMD_STATE, -1);
-    got("up and down", "f0 7d 01 02 03 03 00 01 04 01 00 00 f7");
+    got("up and down", "f0 7d 01 02 03 03 00 01 04 01 00 00 00 00 f7");
     send(CMD_SELECT, SEL_CHANNEL, 0, -1);
     acked("there is no channel 0", CMD_SELECT, ST_VALUE);
+
+    // The state tells which chord modifiers are on (profile 4 is the chord one).
+    tap(S_TAB, 1000); // sus4
+    tap(S_TAB, 1100); // sus2
+    tap(S_P0, 1200);  // sub bass
+    send(CMD_STATE, -1);
+    got("modifiers left on", "f0 7d 01 02 03 03 00 01 04 01 00 00 0a 04 f7");
+    k0_key(S_NUM, true, 1300);
+    send(CMD_STATE, -1);
+    got("and one held", "f0 7d 01 02 03 03 00 01 04 01 00 00 0a 14 f7");
+    k0_key(S_P1, true, 1310);
+    k0_key(S_P1, false, 1320);
+    k0_key(S_NUM, false, 1330);
+    tap(S_TAB, 1400);
+    tap(S_P0, 1500);
+    send(CMD_STATE, -1);
+    got("all off again", "f0 7d 01 02 03 03 00 01 04 01 00 00 00 00 f7");
 
     send(CMD_SELECT, K0_SELECTS, 0, -1);
     acked("nothing else to select", CMD_SELECT, ST_VALUE);

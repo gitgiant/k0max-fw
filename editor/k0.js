@@ -58,6 +58,7 @@ export const KNOB_MODES = ['absolute', 'relative', 'actions'];
 export const TRANSPORT = ['start', 'stop', 'continue'];
 // What a chord modifier key does to the chord pads (engine.h, enum k0_chord_mod).
 export const CHORD_MODS = ['major', 'minor', 'sus', 'dim', 'seventh', 'ninth', 'eleventh', 'thirteenth', 'sub', 'bass'];
+export const MOD_SUS2 = 1 << CHORD_MODS.length; // beside the bit of sus, in a state's mods: sus is sus2
 export const GM_KIT = [36, 38, 42, 46, 41, 45, 48, 49, 51, 37, 39, 44, 56, 54, 53];
 
 export const ACT = {
@@ -251,7 +252,10 @@ export class K0 {
 }
 
 function stateOf(d) {
-  return { profile: d[0], layout: d[1], scale: d[2], root: d[3], octave: d[4] - 1, channel: d[5], latch: !!d[6], numpad: !!d[7] };
+  return { profile: d[0], layout: d[1], scale: d[2], root: d[3], octave: d[4] - 1, channel: d[5], latch: !!d[6], numpad: !!d[7],
+    // The chord modifiers that are on, held or left on: a bit for each of CHORD_MODS, and MOD_SUS2 (firmware 0.7 on; 0 before).
+    mods: d.length > 9 ? d[8] << 7 | d[9] : 0,
+  };
 }
 
 // ---- a profile and its bytes ----

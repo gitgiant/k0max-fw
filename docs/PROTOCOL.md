@@ -34,7 +34,7 @@ F0 7D <protocol> <command> <payload…> F7
 | Cmd | Name | Payload | Answer |
 |---|---|---|---|
 | `01` | Identify | none | `01` protocol, firmware major, minor, profile format, keys (27), LEDs (26), knobs (1), profiles (8), profile size:2, storage size:2, built-in scales, custom scale places, built-in chords, custom chord places, press rules a profile, chunk size |
-| `02` | State | none | `02` profile, layout, scale, root, octave + 1, channel, latch (0/1), mode (0 controller, 1 number pad) |
+| `02` | State | none | `02` profile, layout, scale, root, octave + 1, channel, latch (0/1), mode (0 controller, 1 number pad), chord modifiers:2 (firmware 0.7 on): those on, held or left on by a tap, a bit each in the order of the chord modifier action's numbers, and bit 10 where sus is sus2 |
 | `03` | Push | 0 or 1 | ACK. When on, the numpad sends `02` by itself whenever the state changes. Off at power-on |
 | `10` | Load | place 0 to 7, or `7F` for the live profile | `10` place, stored (0: nothing stored there, the factory profile was loaded), size:2, checksum:2. Fills the buffer |
 | `11` | Read | offset:2, count (1 to chunk size) | `11` offset:2, packed bytes of the buffer |

@@ -99,6 +99,15 @@ await k0.select(k.SELECT.MODE, 0);
 is('and back to the controller', (await k0.state()).numpad, false);
 is('a press and a release', [await k0.press(k.SLOTS.indexOf('p1'), true), await k0.press(k.SLOTS.indexOf('p1'), false)], [[], []]);
 
+// Chord modifiers left on show in the state.
+await k0.select(k.SELECT.PROFILE, 3);
+const tap = async (name) => (await k0.press(k.SLOTS.indexOf(name), true), await k0.press(k.SLOTS.indexOf(name), false));
+await tap('tab'), await tap('tab'), await tap('star');
+is('sus2 and the eleventh are on', (await k0.state()).mods, 1 << k.CHORD_MODS.indexOf('sus') | k.MOD_SUS2 | 1 << k.CHORD_MODS.indexOf('eleventh'));
+await tap('tab'), await tap('star');
+is('and off', (await k0.state()).mods, 0);
+await k0.select(k.SELECT.PROFILE, 0);
+
 // Custom scales and chords.
 await k0.setScale(7, k.maskOf([0, 2, 3, 7, 8]));
 await k0.setChord(6, [0, 3, 7, 10]);

@@ -53,7 +53,7 @@ A key's release always stops exactly the notes its press started, whatever was c
 
 The chord profile plays chords on 1 to 9 (I to vii, then I and ii an octave up). The keys around
 shape them, as a chord is struck and while it sounds; held, one lasts as long as the key, and a tap
-alone leaves it on, lit, until the next tap:
+alone leaves it on, lit, until the next tap (the editor shows which are on, from firmware 0.7):
 
 | Key | Does |
 |---|---|

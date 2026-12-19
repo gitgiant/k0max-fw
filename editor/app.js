@@ -254,7 +254,9 @@ async function show(n, tell = true) {
 
 // The numpad reports what was changed on its keys: the draft follows.
 function onState(state) {
+  const mods = modsOn();
   S.state = state;
+  if (modsOn() !== mods) renderBoard(), renderSettings();
   if (state.profile !== S.current) {
     show(state.profile, false);
   } else if (!S.timer && !S.busy) {
@@ -287,6 +289,16 @@ for (const event of ['pointerup', 'pointercancel', 'blur']) addEventListener(eve
 
 function needs05(e) {
   say(e.status === 3 ? 'Switching from here needs firmware 0.5 on the numpad; until then, Fn + minus on its keys.' : e.message, 'bad');
+}
+
+// The chord modifiers that are on at the numpad, held or left on by a tap (bits as k.CHORD_MODS).
+function modsOn() {
+  return (S.k0 && S.state?.mods) || 0;
+}
+
+function modsLabel() {
+  const mods = modsOn();
+  return MOD_NAMES.map(([name], i) => (i === 2 ? (mods & k.MOD_SUS2 ? 'Sus2' : 'Sus4') : name)).filter((_, i) => mods >> i & 1).join(', ');
 }
 
 function pick(what) {
@@ -435,6 +447,8 @@ function renderSettings() {
       field('Layout', select('layout', p.layout, LAYOUT_NAMES.map((name, i) => [i, name]), (v) => (p.layout = v))),
       layout === 'iso' && field('Row offset', number('rowoffset', p.rowOffset, 0, 12, (v) => (p.rowOffset = v)), h('span', { class: 'note' }, 'notes a row')),
       layout === 'chord' && field('Chord', select('chord', p.chord, chordOptions(), (v) => (p.chord = v))),
+      layout === 'chord' && modsOn() > 0 && field('On now', h('span', { id: 'modson', class: 'mods' }, modsLabel()),
+        h('span', { class: 'note' }, modsOn() & 0x20f ? 'on the numpad, in place of this chord' : 'on the numpad, added to it')),
       layout === 'drum' && field('Drum channel', select('drumchannel', p.drumChannel, [[0, 'The profile’s'], ...range(1, 16)], (v) => (p.drumChannel = v))),
       field('Root', select('root', p.root, NOTES.map((name, i) => [i, name]), (v) => (p.root = v)),
         select('octave', p.octave, range(-1, 9), (v) => (p.octave = v))),
@@ -456,10 +470,11 @@ function renderBoard() {
     const isRoot = isPad && k.LAYOUTS[p.layout] !== 'drum' && notes.length && notes[0] % 12 === p.root;
     const does = actionLabel(slot.tap, p), held = slot.hold.type ? actionLabel(slot.hold, p) : '';
     const chosen = S.selected === i || (i === 0 && S.selected === 'knob');
+    const on = slot.tap.type === ACT.CHORD_MOD && !!(modsOn() >> slot.tap.a & 1);
     return h('button', {
-      id: `key${i}`, class: `key${i === 0 ? ' knob' : ''}${isPad ? ' pad' : ''}${isRoot ? ' root' : ''}${does || i === 0 ? '' : ' empty'}${chosen ? ' selected' : ''}`,
+      id: `key${i}`, class: `key${i === 0 ? ' knob' : ''}${isPad ? ' pad' : ''}${isRoot ? ' root' : ''}${does || i === 0 ? '' : ' empty'}${chosen ? ' selected' : ''}${on ? ' on' : ''}`,
       style: `grid-area: ${row} / ${col} / span ${tall} / span ${wide}`, 'aria-pressed': chosen,
-      title: `${LEGENDS[i]}: ${does || 'nothing'}${held ? `, hold: ${held}` : ''}`,
+      title: `${LEGENDS[i]}: ${does || 'nothing'}${held ? `, hold: ${held}` : ''}${on ? ' (on now, at the numpad)' : ''}`,
       onclick: () => pick(i === 0 ? 'knob' : i),
       onpointerdown: (e) => e.button === 0 && sound(i),
     }, h('span', { class: 'legend' }, LEGENDS[i]), h('span', { class: 'does' }, i === 0 ? knobLabel(p) : does || '–'), held && h('span', { class: 'held' }, `hold: ${held}`));
