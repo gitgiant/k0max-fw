@@ -13,7 +13,7 @@
 #define K0_SYSEX_ID 0x7D // the ID kept for non-commercial use
 #define K0_PROTOCOL 1
 #define K0_FIRMWARE_MAJOR 0
-#define K0_FIRMWARE_MINOR 3
+#define K0_FIRMWARE_MINOR 4
 
 // A message is F0 7D <protocol> <command> <payload> F7. Replies carry the command's own number.
 enum k0_command {

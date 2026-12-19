@@ -6,12 +6,13 @@ clones beside these files; only the keymap lives here.
 
 ## What it does
 
-The plan is in [docs/PRD.md](docs/PRD.md). Built so far (milestones M1 to M3), in
+The plan is in [docs/PRD.md](docs/PRD.md). Built so far (milestones M1 to M4), in
 `keyboards/keychron/k0_max/keymaps/midi/`: the controller engine (`engine.c`), where every key is a
 slot holding a tap and a hold action and 8 profiles are kept in the numpad (the factory profiles are
 a table in `k0_factory`); the SysEx protocol a host edits and drives it with (`sysex.c`,
-[docs/PROTOCOL.md](docs/PROTOCOL.md)); and the lights a host or a press draws over the numpad's own
-(`lights.c`).
+[docs/PROTOCOL.md](docs/PROTOCOL.md)); the lights a host or a press draws over the numpad's own
+(`lights.c`); and the address of the editor, which the numpad gives Chrome (`webusb.c`). The editor
+itself is the web page in `editor/`.
 
 Three layers (Bluetooth, 2.4 G, RGB and VIA are kept from Keychron's firmware; VIA's keys for the
 controller layer are ignored, as the slot table owns it):
@@ -50,9 +51,31 @@ A change (octave, root, scale, layout, channel) lasts until another profile is c
 goes, unless M4 is held to save it. The numpad starts on the profile last chosen.
 A key's release always stops exactly the notes its press started, whatever was changed in between.
 
-Other actions exist for the editor to come (M4) and are not on a key yet: a note, a chord or a
-controller on any key, program change, start / stop / continue, and any setting held only while
-a key is down.
+Other actions are on no key of the factory profiles, and are put on one with the editor: a note, a
+chord or a controller on any key, program change, start / stop / continue, and any setting held
+only while a key is down.
+
+## Editor
+
+A web page that sets what every key and the knob do, the press rules and the custom scales and
+chords, for each of the 8 profiles: <https://gitgiant.github.io/k0max-fw/> (once GitHub Pages is
+on for this repo), in Chrome or Edge on a computer, with the numpad on its cable. Chrome offers the
+page when the numpad is plugged in. Connect, and allow MIDI devices when the browser asks.
+
+- The profile on screen is the one the numpad plays, and each follows the other: a change in the
+  editor is played at once, and a change made on the keys (scale, root, another profile) shows in
+  the editor. Nothing is stored until Save.
+- The key chosen in the editor glows on the numpad (its lighting must be on).
+- "Profile as JSON" shows the profile in the form of [docs/CONFIG_SPEC.md](docs/CONFIG_SPEC.md),
+  takes one pasted or from a file, and downloads one profile or all 8.
+- With no numpad it still edits and writes files.
+
+It is plain files with no build step: `index.html`, `style.css`, `app.js` (the page) and `k0.js`
+(the protocol and the profile format, which `./test.sh` checks). To run it from this folder:
+
+```sh
+tools/serve.py    # http://localhost:8137/ for the numpad, http://localhost:8137/?sim for one made of memory
+```
 
 A pad lights white as it is hit and fades (a press rule of the factory profiles; the numpad's
 lighting must be on). Over SysEx a host can read and write profiles, add 8 scales and 8 chords of
@@ -82,7 +105,7 @@ Nothing here knows about any one synth: the receiver decides what a note or the 
 ## Test
 
 ```sh
-./test.sh         # the engine's and the protocol's checks, on this computer (no numpad needed)
+./test.sh         # the engine's, the protocol's and the editor's checks, on this computer (no numpad needed)
 ```
 
 ## Build
@@ -106,8 +129,8 @@ is in the chip's ROM, so a bad build cannot lock the numpad out.
 
 ## Planned
 
-Milestones M4 to M6 of [docs/PRD.md](docs/PRD.md): the web editor, scale and guide lights,
-combos, a step sequencer and a looper.
+Milestones M5 and M6 of [docs/PRD.md](docs/PRD.md): scale and guide lights, combos, a step
+sequencer and a looper.
 
 ## Licence
 

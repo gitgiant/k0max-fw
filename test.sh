@@ -13,3 +13,5 @@ $CC -o "$OUT" tests/protocol_test.c "$K/engine.c" "$K/lights.c" "$K/sysex.c"
 $CC -o "$OUT" tests/sim.c "$K/engine.c" "$K/lights.c" "$K/sysex.c"
 python3 tools/k0.py --sim "$OUT" check > "$OUT.log" || { cat "$OUT.log"; exit 1; }
 echo "host tool: $(grep -c '^ok ' "$OUT.log") checks, $(tail -1 "$OUT.log")"
+# The editor's protocol and profile code, against the same numpad (skipped where node is not installed).
+if command -v node >/dev/null; then node tests/editor_test.mjs "$OUT"; else echo "editor: not checked (no node)"; fi

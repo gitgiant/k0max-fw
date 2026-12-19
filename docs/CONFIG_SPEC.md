@@ -1,13 +1,15 @@
 # K0 Max config spec (for humans and LLMs)
 
-A profile is one JSON document. The web editor validates it and sends it to the numpad over SysEx; the numpad stores up to 8. To make a new mapping, give an LLM this file plus a description of what you want, and ask for one profile JSON. Status: draft v1, matches PRD `prds/k0max.md` in gitgiant/prds.
+A profile is one JSON document. The web editor (`editor/`, "Profile as JSON") reads it, says what is wrong with it if anything is, and sends it to the numpad over SysEx; the numpad stores up to 8. To make a new mapping, give an LLM this file plus a description of what you want, and ask for one profile JSON.
+
+Status: the editor reads and writes everything here except what is marked **not built yet** (M5, M6 of [PRD.md](PRD.md)); it leaves those fields out and says so.
 
 ## Rules
 
 - Output exactly one JSON object. No comments. Omit a field to use its default.
 - Every name below is a fixed string; anything else is invalid.
 - Notes are MIDI numbers 0–127 (60 = middle C). Channels are 1–16. Colours are `"#RRGGBB"`.
-- Unassigned slots do nothing. `fn` may be reassigned; hold Fn while plugging in always enters recovery.
+- Unassigned slots do nothing, except the 15 pads and `fn`, which keep their defaults unless named. `fn` may be reassigned (`"fn": null` empties it); hold Fn while plugging in always enters recovery.
 
 ## Slots
 
@@ -45,6 +47,8 @@ The 15 same-size keys (`esc del tab num slash star p7 p8 p9 p4 p5 p6 p1 p2 p3`) 
 }
 ```
 
+Also: `"hold_ms"` (how long a hold is, default 200), and for the layouts below `"row_offset"`, `"chord"`, `"drum_notes"`, `"drum_channel"`. `velocity.mode` is always `fixed`.
+
 A slot entry may also be a bare action (same as `{"tap": action}`). A slot with both `tap` and `hold` fires `tap` on release if held less than `hold_ms` (default 200). Slots with only `tap` fire on press. Pads always fire on press.
 
 ## Layouts (fill the pads group)
@@ -63,17 +67,17 @@ Explicit `slots` entries override whatever the layout put on that key.
 
 `major minor harmonic_minor melodic_minor dorian phrygian lydian mixolydian locrian major_pentatonic minor_pentatonic blues whole_tone hirajoshi in kumoi phrygian_dominant double_harmonic bhairav hungarian_minor chromatic`
 
-Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), then `"scale": "myscale"`. The numpad holds 8 custom scales and 8 custom chords (up to 5 notes), shared by all profiles.
+Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), then `"scale": "myscale"`. The numpad holds 8 custom scales and 8 custom chords (up to 5 notes), shared by all profiles and not named: the editor puts a new one in a free place, and writes the ones a profile uses as `custom_1` to `custom_8`.
 
 ## Chords
 
-`triad seventh sus2 sus4 power add9 ninth` are diatonic (built from the current scale). Fixed: `{"chord": [0,4,7]}` with explicit semitones. Custom: `"custom_chords": { "name": [0,3,7,10] }`.
+`triad seventh sus2 sus4 power add9 ninth` are diatonic (built from the current scale). Fixed: `{"chord": [0,4,7]}` with explicit semitones, on a `root` note; any list of up to 5 works (the numpad has major, minor, diminished, augmented and three sevenths built in, and the rest take a custom chord's place). Custom: `"custom_chords": { "name": [0,3,7,10] }`, then `"chord": "name"`.
 
 ## Actions
 
 ```json
 { "note": 60 }                         // or { "note": 60, "channel": 10 }
-{ "chord": "seventh", "degree": 4 }    // diatonic chord on scale degree 4
+{ "chord": "seventh", "degree": 4 }    // diatonic chord on scale degree 4 (1 is the root)
 { "chord": [0,4,7], "root": 62 }       // fixed chord
 { "cc": 64, "value": 127 }             // send once; add "toggle": true to alternate 127/0
 { "program": 5 }
@@ -81,22 +85,25 @@ Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), th
 { "root": "up" } | { "root": "down" } | { "root": 7 }
 { "octave": "up" } | { "octave": "down" }
 { "layout": "chord" }                  // add "momentary": true to apply only while held
-{ "profile": 3 } | { "profile": "next" }
+{ "profile": 3 } | { "profile": "next" } | { "profile": "prev" }   // 1 to 8
 { "velocity": "accent" }               // momentary
 { "latch": true }                      // toggles sustain-style note latch
 { "all_notes_off": true }               // panic: every channel
 { "transport": "start" } | { "transport": "stop" } | { "transport": "continue" }
 { "channel": "up" } | { "channel": 10 }
 { "mode": "numpad" }                   // switch to plain number pad typing
+{ "save": true }                     // store the profile as it is now
+{ "pad": 3 }                         // a pad on a key outside the pads list
+{ "keymap": true }                   // the numpad's own key (Fn's default)
 ```
 
-Any action can take `"momentary": true` to undo itself on release.
+A scale, root, octave, channel or layout action can take `"momentary": true` to undo itself on release; with it a `cc` goes back to 0. A note, chord, cc, program or pad can take `"channel"`.
 
 ## Knob
 
 `mode`: `absolute` (0–127, starts at 64) or `relative` (sends 65+ for right, 63− for left, the common DJ format). `knob_turn` and `knob_push_turn` may instead hold an action with `"up"` / `"down"` sub-actions, e.g. `{"up": {"scale":"next"}, "down": {"scale":"prev"}}`.
 
-## Lights
+## Lights (not built yet)
 
 ```json
 "lights": {
@@ -130,7 +137,7 @@ Example: `{ "slot": "pads", "color": "#00A0FF", "effect": "ripple", "radius": 4,
 Hosts send these at run time over SysEx (the editor and ESP use the same names):
 `set_key {slot, color, effect, rate}` · `frame [26 colours, slot order]` · `transparent {slot}` · `release` (hand lights back to the numpad) · `level {target, value 0–127, style}` for audio-reactive lights: the host (e.g. the ESP, which knows its own envelopes and output level) sends one small number per update and the numpad draws it locally. `target` is a slot, `pads`, `controls` or `all`; `style` is `meter` (bar up the pad grid), `pulse` (brightness) or `hue` (colour shift).
 
-## Combos, sequencer, looper, background lights
+## Combos, sequencer, looper, background lights (not built yet)
 
 ```json
 "combos": [ { "keys": ["p7","p9"], "action": { "octave": "up" } } ],
@@ -145,11 +152,11 @@ Hosts send these at run time over SysEx (the editor and ESP use the same names):
 
 ## Channels and MIDI in
 
-- Any action takes `"channel"`; a pad group can set its own: `"pad_channel": 1`, and drum layout can use `"drum_channel": 10`.
-- `"midi_in": { "light_notes": true, "clock": "follow" }` lights pads for incoming notes and follows incoming clock and start/stop.
+- An action that sends takes `"channel"`, and the drum layout can use `"drum_channel": 10`. Not built yet: a pad group's own `"pad_channel": 1`.
+- Not built yet: `"midi_in": { "light_notes": true, "clock": "follow" }` lights pads for incoming notes and follows incoming clock and start/stop.
 - Notes are always released exactly as sent, even if settings change while a key is held.
 
-## Feature switches
+## Feature switches (not built yet)
 
 Every optional feature can be switched on or off per profile; off means it uses no CPU time.
 
@@ -159,6 +166,10 @@ Every optional feature can be switched on or off per profile; off means it uses 
 ```
 
 `light_fps` caps light refresh (15–120, default 60) so lighting can never delay key scanning or notes.
+
+## A set of profiles
+
+The editor's "Download all 8" writes `{ "profiles": [ ...8 profiles... ] }`, and reads the same back.
 
 ## Examples
 

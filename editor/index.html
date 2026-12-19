@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K0 Max editor</title>
+<meta name="description" content="Edit the profiles of a Keychron K0 Max running the k0max-fw MIDI controller firmware, over USB MIDI.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>K0 Max <span>editor</span></h1>
+  <p id="state"></p>
+  <button id="connect" class="primary"></button>
+</header>
+<nav id="tabs" aria-label="Profiles"></nav>
+<div id="bar"></div>
+<main>
+  <section id="settings" class="panel" aria-label="Profile settings"></section>
+  <section id="board" aria-label="Keys"></section>
+  <section id="inspector" class="panel" aria-label="Selected key"></section>
+</main>
+<section id="rules" class="panel"></section>
+<section id="tables" class="panel"></section>
+<section id="json" class="panel"></section>
+<footer>
+  <a href="https://github.com/gitgiant/k0max-fw">Firmware and source</a>
+  <a href="https://github.com/gitgiant/k0max-fw/blob/main/docs/CONFIG_SPEC.md">Profile JSON</a>
+  <a href="https://github.com/gitgiant/k0max-fw/blob/main/docs/PROTOCOL.md">SysEx protocol</a>
+</footer>
+</body>
+</html>

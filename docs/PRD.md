@@ -94,7 +94,7 @@ Fixed per profile, default 127. Options: accent (hold key → set velocity), hum
 
 ## Editor
 
-Static Web MIDI page in `editor/` of k0max-fw (repo goes public), served by GitHub Pages; desktop Chrome. WebUSB landing-page descriptor points Chrome to it on plug-in. ESP dashboard links/embeds it and can relay SysEx. Pushes only on save, so no cost during play.
+Static Web MIDI page in `editor/` of k0max-fw (repo goes public), served by GitHub Pages; desktop Chrome. WebUSB landing-page descriptor points Chrome to it on plug-in. ESP dashboard links/embeds it and can relay SysEx. Pushes only on save, so no cost during play. As built in M4: a change in the editor is also sent to the numpad's live profile at once, so it can be heard before it is saved; an editor left open and untouched sends nothing.
 
 ## Robustness and I/O
 
@@ -108,7 +108,7 @@ Static Web MIDI page in `editor/` of k0max-fw (repo goes public), served by GitH
 ## LLM profile generation
 
 - `docs/CONFIG_SPEC.md` in k0max-fw is the LLM-facing profile format (one JSON per profile, examples included).
-- The editor gets a "describe it" box: prompt + spec → LLM → profile JSON → validate → preview → save over SysEx.
+- Not built yet (the editor takes pasted JSON, M4). The editor gets a "describe it" box: prompt + spec → LLM → profile JSON → validate → preview → save over SysEx.
 - Endpoint is configurable: Anthropic API, any OpenAI-compatible endpoint, or a local model. Key kept in the browser, or behind a small proxy on the home server over Tailscale so it never sits in the page.
 - Note: needs API credits (Claude Console); a claude.ai subscription alone does not provide an API key.
 
@@ -124,7 +124,7 @@ USB MIDI only. Optional later: battery ESP32-S3 as USB host + BLE MIDI bridge (o
 | M1 | Slot table engine, tap/hold, default map, scale-locked layout, built-in scales (done Dec 19: plays the ESP synth in key on hardware) | Plays ESP synth in key; no added latency vs current build |
 | M2 | Remaining layouts, chord mode, actions, velocity options, profiles in EEPROM (built Dec 19, `./test.sh` passes; not yet on hardware) | All 5 layouts; profiles survive power cycle |
 | M3 | SysEx protocol: identify, state, config, lights, press rules (done Dec 19: `tools/k0.py check` passes all 51 checks on hardware, and `./test.sh` runs the same against a simulated numpad; host lights and press rules not yet looked at by eye) | Scripted host round-trips every command |
-| M4 | Web editor on Pages + WebUSB landing | Edit and save a profile from Chrome |
+| M4 | Web editor on Pages + WebUSB landing (built Dec 19: `editor/`, checked against a simulated numpad by `./test.sh`, and in Chrome against the numpad on M3 firmware: edit, save, read back. The landing page needs the M4 firmware flashed and Pages switched on; neither done yet) | Edit and save a profile from Chrome |
 | M5 | Local lights: scale colours, guide lights | Guide lights track played notes |
 | M6 | Combos, step sequencer, phrase looper, background light modes | Each usable from a profile; pads keep zero added latency |
 | v2+ | Microtonal (synth side, MTS), BLE bridge, iOS editor | — |
