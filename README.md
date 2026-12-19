@@ -6,29 +6,52 @@ clones beside these files; only the keymap lives here.
 
 ## What it does
 
-Three layers (Bluetooth, 2.4 G, RGB and VIA are kept from Keychron's firmware):
+The plan is in [docs/PRD.md](docs/PRD.md). Built so far (milestone M1): the controller engine,
+`keyboards/keychron/k0_max/keymaps/midi/engine.c`. Every key is a slot holding a tap and a hold
+action; the default profile below is only a table in `k0_init`.
+
+Three layers (Bluetooth, 2.4 G, RGB and VIA are kept from Keychron's firmware; VIA's keys for the
+controller layer are ignored, as the slot table owns it):
 
 | Layer | Keys | Knob |
 |---|---|---|
-| MIDI (at power-on) | 26 notes, rising left to right and bottom to top from the `0` key: 48 (C) to 73. Knob press is 74. | Controller 30, value 0 to 127, 2 a click, starting from 64. Turned while pushed in: controller 31, its own value |
+| Controller (at power-on) | See below | Controller 30, value 0 to 127, 2 a click, starting from 64. Pushed in and turned: controller 31 |
 | Number pad | The stock keys | Volume |
 | Fn (hold the bottom-left key) | See below | RGB brightness |
+
+Controller layer, default profile (C major, pad 0 is note 60, channel 1, velocity 127):
+
+| Key | Does |
+|---|---|
+| The 15 same-size keys (1 2 3 up to Esc Del Tab) | Pads: the scale's notes, rising left to right and bottom to top from `1`. They sound on key-down |
+| M1 / M2 | Octave up / down |
+| M3 / M4 | MIDI channel up / down |
+| `-` / `+` | Root down / up a semitone |
+| Enter | Tap: next scale. Hold: previous scale (21 built in) |
+| `0` | Sustain pedal (controller 64) while held |
+| Backspace | All notes off, on every channel |
+| `.` held | Switch to the number pad (Fn + `-` comes back) |
+| Knob press | Nothing of its own: push and turn is the second knob |
+
+A key's release always stops exactly the notes its press started, whatever was changed in between.
 
 Fn layer, added to Keychron's (its Bluetooth, 2.4 G, RGB and media keys are unchanged):
 
 | Fn + | Does |
 |---|---|
-| M1 / M2 (left column, rows 2 and 3) | Octave up / down |
-| M3 / M4 | MIDI channel up / down (starts on channel 1) |
-| `-` | Switch between MIDI and number pad |
+| M1 / M2 | Octave up / down |
+| M3 / M4 | MIDI channel up / down |
+| `-` | Switch between controller and number pad |
 | `+` | All notes off |
 | Enter | Restart into the bootloader (for flashing) |
 
 Nothing here knows about any one synth: the receiver decides what a note or the controller means.
-Keys can be reassigned in VIA (load `qmk_firmware/keyboards/keychron/k0_max/via_json/`'s file) without
-a rebuild; the knob's two custom keycodes are `CUSTOM(0)` (down) and `CUSTOM(1)` (up).
 
-Settings storage is 8 KB (stock: 2 KB), so the first flash of this build resets saved settings once.
+## Test
+
+```sh
+./test.sh         # the engine's checks, on this computer (no numpad needed)
+```
 
 ## Build
 
@@ -39,9 +62,9 @@ Settings storage is 8 KB (stock: 2 KB), so the first flash of this build resets 
 
 ## Flash
 
-1. Put the numpad in DFU mode. With this firmware: Fn + Enter. From stock firmware: unplug it, set
-   the switch to Cable, hold the reset button under the `0` keycap (or the top-left key next to the
-   knob, Esc), plug it in.
+1. Put the numpad in DFU mode. With this firmware: Fn + Enter, or hold Fn while plugging it in (this
+   also clears the saved settings). From stock firmware: unplug it, set the switch to Cable, hold the
+   reset button under the `0` keycap (or the top-left key next to the knob, Esc), plug it in.
 2. `./build.sh flash` (needs `dfu-util`).
 
 To go back, flash Keychron's stock K0 Max firmware from their site the same way. The DFU bootloader
@@ -49,8 +72,8 @@ is in the chip's ROM, so a bad build cannot lock the numpad out.
 
 ## Planned
 
-A two-way raw HID channel beside MIDI (raw HID is already on in this build), so a host can light
-keys and the numpad can send more than MIDI holds.
+Milestones M2 to M6 of [docs/PRD.md](docs/PRD.md): the other pad layouts and chords, profiles kept
+in the numpad, a SysEx protocol, the web editor, lights.
 
 ## Licence
 

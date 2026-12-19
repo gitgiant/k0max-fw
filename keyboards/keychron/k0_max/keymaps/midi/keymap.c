@@ -10,31 +10,33 @@
 
 #include QMK_KEYBOARD_H
 #include "keychron_common.h"
+#include "engine.h"
 
 extern MidiDevice midi_device;
 
 enum layers {
-    MIDI, // every key is a note, the knob is a controller
+    MIDI, // the controller: every key is a slot of engine.c's table, whatever this layer holds
     NUM,  // the stock number pad
     FN,
 };
 
 enum {
-    CC_DN = QK_USER_0, // knob left: controller KNOB_CC down
-    CC_UP,             // knob right: controller KNOB_CC up
+    CC_DN = QK_USER_0, // knob left
+    CC_UP,             // knob right
+    SLOT,              // placeholder for a key the slot table owns
 };
 
 // clang-format off
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-    // 26 notes, rising left to right and bottom to top: C (48 at the default octave) to C#2 (73).
-    // The knob's press is the 27th, D2 (74). Fn + keys below move the octave and the channel.
+    // What these keys do is in the profile (engine.c), not here: process_record_user takes them
+    // by position. Only a slot set to "keymap" (Fn by default) uses the key below.
     [MIDI] = LAYOUT_tenkey_27(
-        MI_D2,   MI_A1,   MI_As1,  MI_B1,   MI_C2,
-        MI_E1,   MI_F1,   MI_Fs1,  MI_G1,   MI_Gs1,
-        MI_B,    MI_C1,   MI_Cs1,  MI_D1,   MI_Ds1,
-        MI_G,    MI_Gs,   MI_A,    MI_As,
-        MI_Ds,   MI_E,    MI_F,    MI_Fs,
-        MO(FN),  MI_C,             MI_Cs,   MI_D ),
+        SLOT,    SLOT,    SLOT,    SLOT,    SLOT,
+        SLOT,    SLOT,    SLOT,    SLOT,    SLOT,
+        SLOT,    SLOT,    SLOT,    SLOT,    SLOT,
+        SLOT,    SLOT,    SLOT,    SLOT,
+        SLOT,    SLOT,    SLOT,    SLOT,
+        MO(FN),  SLOT,             SLOT,    SLOT ),
 
     [NUM] = LAYOUT_tenkey_27(
         KC_MUTE, KC_ESC,  KC_DEL,  KC_TAB,  KC_BSPC,
@@ -45,7 +47,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         MO(FN),  KC_P0,            KC_PDOT, KC_PENT ),
 
     // Keychron's Fn layer, plus: left column octave up/down and channel up/down,
-    // Fn + minus switches between MIDI and number pad, Fn + plus is all notes off,
+    // Fn + minus switches between controller and number pad, Fn + plus is all notes off,
     // Fn + Enter restarts into the bootloader for flashing.
     [FN] = LAYOUT_tenkey_27(
         UG_TOGG, BT_HST1, BT_HST2, BT_HST3, P2P4G,
@@ -63,26 +65,79 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][2] = {
     [FN]   = {ENCODER_CCW_CW(UG_VALD, UG_VALU)},
 };
 #endif // ENCODER_MAP_ENABLE
+
+// Matrix position to slot.
+static const uint8_t slot_at[MATRIX_ROWS][MATRIX_COLS] = {
+    {S_KNOB_PRESS, S_ESC, S_DEL,      S_TAB,  S_BKSP},
+    {S_M1,         S_NUM, S_SLASH,    S_STAR, S_MINUS},
+    {S_M2,         S_P7,  S_P8,       S_P9,   S_PLUS},
+    {S_M3,         S_P4,  S_P5,       S_P6,   K0_NO_SLOT},
+    {S_M4,         S_P1,  S_P2,       S_P3,   K0_NO_SLOT},
+    {S_FN,         S_P0,  K0_NO_SLOT, S_DOT,  S_ENTER},
+};
 // clang-format on
 
-// Turning sends KNOB_CC; turning while the knob is pushed sends KNOB_PUSH_CC, each with its own value.
-static int16_t knob_value[2] = {64, 64};
-static bool    knob_held     = false;
+void k0_port_note_on(uint8_t channel, uint8_t note, uint8_t velocity) {
+    midi_send_noteon(&midi_device, channel - 1, note, velocity);
+}
+
+void k0_port_note_off(uint8_t channel, uint8_t note) {
+    midi_send_noteoff(&midi_device, channel - 1, note, 0);
+}
+
+void k0_port_cc(uint8_t channel, uint8_t controller, uint8_t value) {
+    midi_send_cc(&midi_device, channel - 1, controller, value);
+}
+
+void k0_port_numpad(void) {
+    layer_on(NUM);
+}
+
+void keyboard_post_init_user(void) {
+    k0_init();
+}
+
+void housekeeping_task_user(void) {
+    k0_tick(timer_read32());
+}
+
+// Leaving the controller by any route (Fn + minus too) stops what is sounding.
+layer_state_t layer_state_set_user(layer_state_t state) {
+    if (layer_state_cmp(state, NUM) && !layer_state_is(NUM)) k0_release_all();
+    return state;
+}
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
-    // The knob's push is matrix position [0,0] on every layer; track it whatever it is mapped to.
-    if (record->event.type == KEY_EVENT && record->event.key.row == 0 && record->event.key.col == 0) {
-        knob_held = record->event.pressed;
-    }
-    if (keycode == CC_DN || keycode == CC_UP) {
-        if (record->event.pressed) {
-            int16_t *v = &knob_value[knob_held ? 1 : 0];
-            *v += keycode == CC_UP ? KNOB_STEP : -KNOB_STEP;
-            if (*v < 0) *v = 0;
-            if (*v > 127) *v = 127;
-            midi_send_cc(&midi_device, midi_config.channel, knob_held ? KNOB_PUSH_CC : KNOB_CC, *v);
+    if (record->event.type == KEY_EVENT) {
+        uint8_t slot = slot_at[record->event.key.row][record->event.key.col];
+        // A press is the engine's while the controller layer is on top; a release is the
+        // engine's whenever it took the press, whatever the layers are by then.
+        if (record->event.pressed ? get_highest_layer(layer_state) == MIDI && k0_key(slot, true, timer_read32()) : k0_key(slot, false, timer_read32())) {
+            return false;
         }
-        return false;
+    }
+    if (!record->event.pressed) return true;
+    switch (keycode) {
+        case CC_DN:
+        case CC_UP:
+            k0_knob(keycode == CC_UP);
+            return false;
+        // The Fn layer's MIDI keys act on the engine's state, not on QMK's own.
+        case MI_OCTU:
+            k0_run((k0_action_t){ACT_OCTAVE, 0, K0_UP});
+            return false;
+        case MI_OCTD:
+            k0_run((k0_action_t){ACT_OCTAVE, 0, K0_DOWN});
+            return false;
+        case MI_CHNU:
+            k0_run((k0_action_t){ACT_CHANNEL, 0, K0_UP});
+            return false;
+        case MI_CHND:
+            k0_run((k0_action_t){ACT_CHANNEL, 0, K0_DOWN});
+            return false;
+        case MI_AOFF:
+            k0_run((k0_action_t){ACT_ALL_NOTES_OFF});
+            return false;
     }
     return true;
 }

@@ -22,3 +22,10 @@
 #undef WEAR_LEVELING_BACKING_SIZE
 #define WEAR_LEVELING_LOGICAL_SIZE 8192
 #define WEAR_LEVELING_BACKING_SIZE 16384
+
+// Recovery: holding Fn (bottom-left) while plugging in clears the saved settings and starts the
+// bootloader. Keychron's firmware has this on Esc, which is a pad here.
+#undef BOOTMAGIC_LITE_ROW
+#undef BOOTMAGIC_LITE_COLUMN
+#define BOOTMAGIC_LITE_ROW 5
+#define BOOTMAGIC_LITE_COLUMN 0
