@@ -142,6 +142,17 @@ Hosts send these at run time over SysEx (the editor and ESP use the same names):
 - Looper actions: `{ "looper": "record" }`, `{ "looper": "play" }`, `{ "looper": "stop" }`.
 - `background`: `none solid breathing rainbow reactive splash typing_heatmap`; drawn under scale colours, press rules and host lights.
 
+## Feature switches
+
+Every optional feature can be switched on or off per profile; off means it uses no CPU time.
+
+```json
+"features": { "combos": true, "sequencer": false, "looper": false, "guide_lights": true,
+              "press_rules": true, "background": true, "light_fps": 60 }
+```
+
+`light_fps` caps light refresh (15–120, default 60) so lighting can never delay key scanning or notes.
+
 ## Examples
 
 Synth jam: pads in A minor, plus holds chord mode, Enter steps scales, knob is filter cutoff.
