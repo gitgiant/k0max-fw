@@ -154,6 +154,7 @@ bool k0_lights_begin(uint32_t now) {
         if (h->on && h->effect == HFX_FADE && now - h->t0 >= (h->rate ? h->rate * 20u : 500)) h->on = 0;
         any |= h->on || h->style != LVL_OFF;
     }
+    for (uint8_t slot = 1; slot < K0_KEYS && !any; slot++) any = k0_key_lit(slot);
     return any;
 }
 
@@ -249,6 +250,10 @@ static bool host_led(uint8_t led, uint8_t rgb[3]) {
 bool k0_lights_led(uint8_t led, uint8_t rgb[3]) {
     if (led >= K0_LEDS) return false;
     bool drawn = host_led(led, rgb);
+    if (!drawn && k0_key_lit(led + 1)) { // a chord modifier that is on
+        rgb[0] = rgb[1] = rgb[2] = 255;
+        drawn = true;
+    }
     // Press rules over that: where several reach a key, the brightest of each colour.
     bool first = !drawn; // over the host's colour an effect only adds light, so it fades back to it
     for (const event_t *e = events; e < events + EVENTS; e++) {

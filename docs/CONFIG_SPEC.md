@@ -73,6 +73,15 @@ Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), th
 
 `triad seventh sus2 sus4 power add9 ninth` are diatonic (built from the current scale). Fixed: `{"chord": [0,4,7]}` with explicit semitones, on a `root` note; any list of up to 5 works (the numpad has major, minor, diminished, augmented and three sevenths built in, and the rest take a custom chord's place). Custom: `"custom_chords": { "name": [0,3,7,10] }`, then `"chord": "name"`.
 
+Chord modifiers (`chord_mod`) change what the chord layout's pads play, as they are struck and while they sound. Held, one lasts as long as the key; a tap alone leaves it on (its key lit) until the next tap.
+
+- `major minor sus dim`: a quality instead of the scale's own chord. `sus` is sus4; a second tap makes it sus2, a third takes it off. Of two held, the later press counts.
+- `seventh ninth eleventh thirteenth`: each adds its one note, and they add up (seventh + ninth is a ninth chord). The note comes from the scale, or from the quality when one is forced (major: major 7th; minor, sus: minor 7th; dim: diminished 7th). An eleventh over a major chord leaves the third out.
+- `sub`: the chord's root an octave down as well.
+- `bass`: a pad plays its root alone, an octave down, and other modifiers leave that note be: hold it, strike a pad, and play chords over it (slash chords).
+
+A key can sound up to 8 notes.
+
 ## Actions
 
 ```json
@@ -93,6 +102,7 @@ Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), th
 { "channel": "up" } | { "channel": 10 }
 { "mode": "numpad" }                   // switch to plain number pad typing
 { "save": true }                     // store the profile as it is now
+{ "chord_mod": "seventh" }           // shapes the pads of the chord layout; see below
 { "pad": 3 }                         // a pad on a key outside the pads list
 { "keymap": true }                   // the numpad's own key (Fn's default)
 ```

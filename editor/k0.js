@@ -56,13 +56,15 @@ export const DIATONIC = 7; // chords below this number are diatonic
 export const EFFECTS = ['none', 'flash', 'fade', 'pulse', 'blink', 'solid', 'ripple', 'splash', 'cross', 'wide'];
 export const KNOB_MODES = ['absolute', 'relative', 'actions'];
 export const TRANSPORT = ['start', 'stop', 'continue'];
+// What a chord modifier key does to the chord pads (engine.h, enum k0_chord_mod).
+export const CHORD_MODS = ['major', 'minor', 'sus', 'dim', 'seventh', 'ninth', 'eleventh', 'thirteenth', 'sub', 'bass'];
 export const GM_KIT = [36, 38, 42, 46, 41, 45, 48, 49, 51, 37, 39, 44, 56, 54, 53];
 
 export const ACT = {
   NONE: 0, KEYMAP: 1, PAD: 2, NOTE: 3, CC: 4, SCALE: 5, ROOT: 6, OCTAVE: 7, CHANNEL: 8, ALL_NOTES_OFF: 9, NUMPAD: 10, CHORD: 11,
-  PROGRAM: 12, LAYOUT: 13, PROFILE: 14, SAVE: 15, ACCENT: 16, LATCH: 17, TRANSPORT: 18,
+  PROGRAM: 12, LAYOUT: 13, PROFILE: 14, SAVE: 15, ACCENT: 16, LATCH: 17, TRANSPORT: 18, CHORD_MOD: 19,
 };
-export const ACTION_TYPES = 19;
+export const ACTION_TYPES = 20;
 export const UP = 0x80, DOWN = 0x81;
 export const CHANNEL_MASK = 0x1f, MOMENTARY = 0x20, TOGGLE = 0x40;
 
@@ -336,7 +338,11 @@ export function factoryProfile(place) {
   slot('dot').tap = action(ACT.LATCH);
   slot('dot').hold = action(ACT.NUMPAD);
   p.rules[0] = { target: TARGET.PADS, effect: EFFECTS.indexOf('fade'), r: 255, g: 255, b: 255, ms: 250, radius: 0 };
-  if (LAYOUTS[p.layout] === 'chord') p.octave = 3;
+  if (LAYOUTS[p.layout] === 'chord') {
+    ['esc', 'del', 'tab', 'bksp', 'num', 'slash', 'star', 'minus', 'p0', 'dot'].forEach((name, mod) => Object.assign(slot(name), { tap: action(ACT.CHORD_MOD, 0, mod), hold: action() }));
+    slot('plus').hold = action(ACT.ROOT, 0, DOWN);
+    p.octave = 3;
+  }
   if (LAYOUTS[p.layout] === 'drum') {
     p.drumChannel = 10;
     p.velocity = 90;
@@ -447,6 +453,7 @@ function actionToJson(a, out, tables) {
     case ACT.ALL_NOTES_OFF: j = { all_notes_off: true }; break;
     case ACT.NUMPAD: j = { mode: 'numpad' }; break;
     case ACT.TRANSPORT: j = { transport: TRANSPORT[a.a] ?? 'start' }; break;
+    case ACT.CHORD_MOD: j = { chord_mod: CHORD_MODS[a.a] ?? 'major' }; break;
     default: return null;
   }
   const channel = a.flags & CHANNEL_MASK;
@@ -558,6 +565,7 @@ export function profileFromJson(json, tablesIn = noTables()) {
     if (typeof v !== 'object' || Array.isArray(v)) fail(where, 'must be an action');
     let a;
     if ('note' in v) a = action(ACT.NOTE, 0, int(v.note, 0, 127, `${where}.note`));
+    else if ('chord_mod' in v) a = action(ACT.CHORD_MOD, 0, oneOf(v.chord_mod, CHORD_MODS, `${where}.chord_mod`));
     else if ('chord' in v) {
       const c = chord(v.chord, `${where}.chord`);
       a = isDiatonic(c, tables)

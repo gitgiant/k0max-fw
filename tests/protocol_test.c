@@ -136,7 +136,7 @@ int main(void) {
     // Identify: what the numpad is and how much it holds.
     start();
     send(CMD_IDENTIFY, -1);
-    got("identify", "f0 7d 01 01 01 00 05 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
+    got("identify", "f0 7d 01 01 01 00 06 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
     is("the profile size it reports", reply[12] << 7 | reply[13], sizeof(k0_profile_t));
     is("the storage size it reports", reply[14] << 7 | reply[15], K0_STORAGE_SIZE);
 
@@ -395,7 +395,7 @@ int main(void) {
 
     send(CMD_CHORD, 0, 0, 3, 7, 10, -1);
     acked("a custom chord", CMD_CHORD, ST_OK);
-    uint8_t notes[K0_MAX_NOTES];
+    uint8_t notes[K0_KEY_NOTES];
     send(CMD_SELECT, SEL_SCALE, SC_MAJOR, -1);
     send(CMD_SELECT, SEL_LAYOUT, LAY_CHORD, -1);
     p->chord = K0_CHORDS;

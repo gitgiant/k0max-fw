@@ -226,7 +226,7 @@ int main(void) {
     // Layouts.
     fresh();
     p = k0_profile();
-    uint8_t n[K0_MAX_NOTES];
+    uint8_t n[K0_KEY_NOTES];
     p->layout = LAY_ISO;
     is("iso row 0", k0_pad_note(2), 64);
     is("iso row 1 starts 3 degrees up", k0_pad_note(3), 65);
@@ -436,6 +436,114 @@ int main(void) {
     k0_init();
     is("unknown format: set up again", storage_news, 2);
     log_[0] = 0;
+
+    // ---- chord modifiers (the factory chord profile: chords on 1 to 9, from C3) ----
+
+    fresh();
+    k0_select_profile(3);
+    p = k0_profile();
+    is("the chord profile", p->layout, LAY_CHORD);
+    log_[0] = 0;
+    k0_key(S_NUM, true, 0); // 7, held
+    k0_key(S_P1, true, 10);
+    sent("a seventh held: the chord has it", "on 1 48 127;on 1 52 127;on 1 55 127;on 1 59 127;");
+    is("its key is lit", k0_key_lit(S_NUM), 1);
+    k0_key(S_NUM, false, 500);
+    sent("let go: only the seventh ends", "off 1 59;");
+    is("and its light", k0_key_lit(S_NUM), 0);
+    k0_key(S_SLASH, true, 600);
+    sent("a ninth added while the chord sounds", "on 1 62 127;");
+    k0_key(S_SLASH, false, 1000);
+    sent("and taken away", "off 1 62;");
+    k0_key(S_DEL, true, 1100);
+    sent("minor forced on the sounding chord", "off 1 52;on 1 51 127;");
+    k0_key(S_DEL, false, 1500);
+    sent("and the scale's own again", "off 1 51;on 1 52 127;");
+    k0_key(S_P1, false, 1600);
+    sent("the chord ends", "off 1 48;off 1 52;off 1 55;");
+
+    tap(S_NUM, 2000);
+    is("a tap leaves a modifier on", k0_key_lit(S_NUM), 1);
+    tap(S_P5, 2100);
+    sent("V with the scale's seventh is G7", "on 1 55 127;on 1 59 127;on 1 62 127;on 1 65 127;off 1 55;off 1 59;off 1 62;off 1 65;");
+    tap(S_ESC, 2200); // major, left on
+    tap(S_P2, 2300);
+    sent("under a quality the seventh is that quality's: D major 7", "on 1 50 127;on 1 54 127;on 1 57 127;on 1 61 127;off 1 50;off 1 54;off 1 57;off 1 61;");
+    tap(S_NUM, 2400);
+    tap(S_ESC, 2500);
+    is("a second tap takes it off", k0_key_lit(S_NUM) || k0_key_lit(S_ESC), 0);
+    tap(S_P2, 2600);
+    sent("the scale's chord again", "on 1 50 127;on 1 53 127;on 1 57 127;off 1 50;off 1 53;off 1 57;");
+
+    tap(S_TAB, 3000);
+    tap(S_P1, 3100);
+    sent("sus: first sus4", "on 1 48 127;on 1 53 127;on 1 55 127;off 1 48;off 1 53;off 1 55;");
+    tap(S_TAB, 3200);
+    tap(S_P1, 3300);
+    sent("a second tap: sus2", "on 1 48 127;on 1 50 127;on 1 55 127;off 1 48;off 1 50;off 1 55;");
+    tap(S_TAB, 3400);
+    is("a third: off", k0_key_lit(S_TAB), 0);
+
+    k0_key(S_ESC, true, 4000);
+    k0_key(S_DEL, true, 4010);
+    tap(S_P1, 4020);
+    sent("two qualities held: the later one", "on 1 48 127;on 1 51 127;on 1 55 127;off 1 48;off 1 51;off 1 55;");
+    k0_key(S_DEL, false, 4100);
+    k0_key(S_ESC, false, 4110);
+    is("used while held, so not left on", k0_key_lit(S_ESC) || k0_key_lit(S_DEL), 0);
+
+    k0_key(S_ESC, true, 5000);
+    k0_key(S_STAR, true, 5010);
+    tap(S_P1, 5020);
+    sent("an eleventh over major does without the third", "on 1 48 127;on 1 55 127;on 1 65 127;off 1 48;off 1 55;off 1 65;");
+    k0_key(S_STAR, false, 5100);
+    k0_key(S_ESC, false, 5110);
+    k0_key(S_STAR, true, 5200);
+    tap(S_P2, 5220);
+    sent("over the scale's minor chord it keeps it", "on 1 50 127;on 1 53 127;on 1 57 127;on 1 67 127;off 1 50;off 1 53;off 1 57;off 1 67;");
+    k0_key(S_STAR, false, 5300);
+
+    k0_key(S_P0, true, 6000);
+    tap(S_P1, 6010);
+    sent("sub: the root an octave down as well", "on 1 36 127;on 1 48 127;on 1 52 127;on 1 55 127;off 1 36;off 1 48;off 1 52;off 1 55;");
+    k0_key(S_P0, false, 6100);
+
+    k0_key(S_DOT, true, 7000);
+    k0_key(S_P3, true, 7010);
+    sent("bass: the pad's root alone, an octave down", "on 1 40 127;");
+    k0_key(S_DOT, false, 7100);
+    sent("it stays when the modifier goes", "");
+    k0_key(S_P1, true, 7200);
+    sent("a chord over it", "on 1 48 127;on 1 52 127;on 1 55 127;");
+    k0_key(S_NUM, true, 7300);
+    sent("modifiers reach the chord, not the bass note", "on 1 59 127;");
+    k0_key(S_NUM, false, 7700);
+    k0_key(S_P1, false, 7800);
+    k0_key(S_P3, false, 7900);
+    sent("all ends", "off 1 59;off 1 48;off 1 52;off 1 55;off 1 40;");
+
+    p->chord = CH_MINOR; // a fixed chord on each degree
+    k0_key(S_NUM, true, 8000);
+    k0_key(S_SLASH, true, 8010);
+    tap(S_P1, 8020);
+    sent("a fixed chord takes the extensions its third suggests", "on 1 48 127;on 1 51 127;on 1 55 127;on 1 58 127;on 1 62 127;off 1 48;off 1 51;off 1 55;off 1 58;off 1 62;");
+    k0_key(S_SLASH, false, 8100);
+    k0_key(S_NUM, false, 8110);
+    p->chord = CH_TRIAD;
+
+    tap(S_NUM, 9000);
+    tap(S_PLUS, 9100);
+    is("plus: a tap moves the root up", p->root, 1);
+    k0_key(S_PLUS, true, 9200);
+    k0_tick(9500);
+    k0_key(S_PLUS, false, 9600);
+    is("held, down", p->root, 0);
+    run(ACT_PROFILE, K0_UP);
+    run(ACT_PROFILE, K0_DOWN);
+    is("another profile forgets what was left on", k0_key_lit(S_NUM), 0);
+    run(ACT_CHORD_MOD, CM_SEVENTH);
+    is("run without a key, a modifier switches", k0_key_lit(S_NUM), 1);
+    sent("and none of that sent anything", "");
 
     printf("%d checks, %d failed\n", checks, failed);
     return failed != 0;

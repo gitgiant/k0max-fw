@@ -23,7 +23,8 @@ enum k0_slot {
 };
 
 #define K0_PADS 15      // keys a pad layout fills
-#define K0_MAX_NOTES 5  // most notes one key can hold down (chords)
+#define K0_MAX_NOTES 5  // most notes of a chord in the tables
+#define K0_KEY_NOTES 8  // most notes one key can hold down (a chord, its extensions and a bass note)
 
 enum k0_action_type {
     ACT_NONE,
@@ -45,6 +46,7 @@ enum k0_action_type {
     ACT_ACCENT,        // while held, notes use the accent velocity
     ACT_LATCH,         // toggles latch: notes ring on after release, until the next ones
     ACT_TRANSPORT,     // a: enum k0_transport
+    ACT_CHORD_MOD,     // a: enum k0_chord_mod. Shapes the chord pads while held; a tap alone leaves it on
     K0_ACTION_TYPES,
 };
 
@@ -99,6 +101,17 @@ enum k0_chord {
 };
 
 enum k0_transport { TR_START, TR_STOP, TR_CONTINUE };
+
+// What ACT_CHORD_MOD keys do to the pads of the chord layout, as they are struck and while they
+// sound. A quality replaces the scale's own chord (the last one pressed counts; sus is sus4, and
+// sus2 from the second tap); an extension adds its one note, from the scale or, under a quality,
+// from that quality; sub adds the root an octave down; bass makes a pad play that note alone.
+enum k0_chord_mod {
+    CM_MAJOR, CM_MINOR, CM_SUS, CM_DIM,
+    CM_SEVENTH, CM_NINTH, CM_ELEVENTH, CM_THIRTEENTH,
+    CM_SUB, CM_BASS,
+    K0_CHORD_MODS,
+};
 
 // Scales and chords of the user's own, kept beside the profiles and shared by all of them.
 // As a scale number they follow the built-in ones (K0_SCALES + n); chords likewise (K0_CHORDS + n).
@@ -234,8 +247,11 @@ void k0_run(k0_action_t action);
 void k0_release_all(void);
 
 // The notes pad plays in the current layout (more than one for a chord), written to notes, which
-// holds K0_MAX_NOTES. Returns how many; notes out of MIDI's range are left out.
+// holds K0_KEY_NOTES. Returns how many; notes out of MIDI's range are left out.
 uint8_t k0_pad_notes(uint8_t pad, uint8_t *notes);
+
+// Whether the key at a slot is a chord modifier that is on (held or left on), for its light.
+bool k0_key_lit(uint8_t slot);
 
 // The first of them, or -1.
 int16_t k0_pad_note(uint8_t pad);

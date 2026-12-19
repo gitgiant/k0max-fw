@@ -43,13 +43,27 @@ Controller layer, factory profiles (C major, pad 0 is note 60, channel 1, veloci
 | 1 Scale | The scale's next note |
 | 2 Iso | The scale in rows of three, each row starting three notes above the one below |
 | 3 Chromatic | The next semitone |
-| 4 Chords | A triad built on the scale's next note |
+| 4 Chords | A triad built on the scale's next note, on 1 to 9; the keys around shape it (below) |
 | 5 Drums | A General MIDI drum, on channel 10 |
 | 6 to 8 | Spares, as profile 1 |
 
 A change (octave, root, scale, layout, channel) lasts until another profile is chosen or the power
 goes, unless M4 is held to save it. The numpad starts on the profile last chosen.
 A key's release always stops exactly the notes its press started, whatever was changed in between.
+
+The chord profile plays chords on 1 to 9 (I to vii, then I and ii an octave up). The keys around
+shape them, as a chord is struck and while it sounds; held, one lasts as long as the key, and a tap
+alone leaves it on, lit, until the next tap:
+
+| Key | Does |
+|---|---|
+| Esc / Del / Tab / Backspace | Force major / minor / sus (sus4; a second tap sus2) / diminished |
+| Num / `/` / `*` / `-` | Add the 7th / 9th / 11th / 13th; they add up, and follow a forced quality |
+| 0 | Sub bass: the root an octave down as well |
+| `.` | Bass: a pad plays its root alone, an octave down. Hold that pad and play chords over it |
+| `+` | Root: a tap up, a hold down |
+
+There, latch, the sustain pedal and all notes off have no key (all notes off stays on Fn + `+`).
 
 Other actions are on no key of the factory profiles, and are put on one with the editor: a note, a
 chord or a controller on any key, program change, start / stop / continue, and any setting held

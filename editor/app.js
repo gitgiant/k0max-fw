@@ -109,6 +109,7 @@ function actionLabel(a, p) {
     case ACT.ALL_NOTES_OFF: return 'All off';
     case ACT.NUMPAD: return 'Number pad';
     case ACT.TRANSPORT: return ['Start', 'Stop', 'Continue'][a.a] ?? 'Start';
+    case ACT.CHORD_MOD: return MOD_NAMES[a.a]?.[0] ?? '';
     default: return '';
   }
 }
@@ -472,9 +473,13 @@ function knobLabel(p) {
   return kn.mode === 2 ? `${actionLabel(kn.up, p) || '–'}` : `CC ${kn.cc}`;
 }
 
+const MOD_NAMES = [['Major', 'Force major'], ['Minor', 'Force minor'], ['Sus', 'Force sus4; from the second tap, sus2'], ['Dim', 'Force diminished'],
+  ['+7', 'Add the seventh'], ['+9', 'Add the ninth'], ['+11', 'Add the eleventh'], ['+13', 'Add the thirteenth'],
+  ['Sub bass', 'Add the root an octave down'], ['Bass note', 'Pads play their root alone, an octave down']];
+
 const KINDS = [
   ['', [[ACT.NONE, 'Nothing']]],
-  ['Play', [[ACT.PAD, 'Pad: what the layout says'], [ACT.NOTE, 'Note'], [ACT.CHORD, 'Chord']]],
+  ['Play', [[ACT.PAD, 'Pad: what the layout says'], [ACT.NOTE, 'Note'], [ACT.CHORD, 'Chord'], [ACT.CHORD_MOD, 'Chord modifier, for the chord layout']]],
   ['Send', [[ACT.CC, 'Controller (CC)'], [ACT.PROGRAM, 'Program change'], [ACT.TRANSPORT, 'Start, stop or continue'], [ACT.ALL_NOTES_OFF, 'All notes off']]],
   ['Change', [[ACT.SCALE, 'Scale'], [ACT.ROOT, 'Root'], [ACT.OCTAVE, 'Octave'], [ACT.CHANNEL, 'Channel'], [ACT.LAYOUT, 'Layout'], [ACT.PROFILE, 'Profile']]],
   ['Other', [[ACT.LATCH, 'Latch on or off'], [ACT.ACCENT, 'Accent, while held'], [ACT.SAVE, 'Save this profile'], [ACT.NUMPAD, 'Switch to the number pad'],
@@ -527,6 +532,10 @@ function actionEditor(id, title, a, slot, onKnob = false) {
       break;
     case ACT.PROGRAM:
       rows.push(field('Program', number(`${id}a`, a.a, 0, 127, (v) => (a.a = v))));
+      break;
+    case ACT.CHORD_MOD:
+      rows.push(field('Does', select(`${id}a`, a.a, MOD_NAMES.map(([, does], i) => [i, does]), (v) => (a.a = v))),
+        h('p', { class: 'hint' }, 'Held, it shapes the chords struck and sounding meanwhile. A tap alone leaves it on, lit, until the next tap.'));
       break;
     case ACT.TRANSPORT:
       rows.push(field('Sends', select(`${id}a`, a.a, [[0, 'Start'], [1, 'Stop'], [2, 'Continue']], (v) => (a.a = v))));
