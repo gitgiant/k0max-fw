@@ -84,7 +84,8 @@ Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), th
 { "profile": 3 } | { "profile": "next" }
 { "velocity": "accent" }               // momentary
 { "latch": true }                      // toggles sustain-style note latch
-{ "all_notes_off": true }
+{ "all_notes_off": true }               // panic: every channel
+{ "transport": "start" } | { "transport": "stop" } | { "transport": "continue" }
 { "channel": "up" } | { "channel": 10 }
 { "mode": "numpad" }                   // switch to plain number pad typing
 ```
@@ -105,7 +106,7 @@ Any action can take `"momentary": true` to undo itself on release.
   "hit":    "#FFFFFF",
   "guide":  "#00C08A",                 // chord-tone hints after a note; "" disables
   "controls": { "plus": "#8000FF" },   // fixed colour per slot
-  "brightness": 200                    // 0–255
+  "brightness": 200                    // 0–255, limited by the firmware's power cap
 }
 ```
 
@@ -141,6 +142,12 @@ Hosts send these at run time over SysEx (the editor and ESP use the same names):
 - `sequencer`: `clock` is `internal` or `midi` (follow host clock). Actions `{ "sequencer": "toggle" }`, `{ "sequencer": "edit" }` (pads become steps).
 - Looper actions: `{ "looper": "record" }`, `{ "looper": "play" }`, `{ "looper": "stop" }`.
 - `background`: `none solid breathing rainbow reactive splash typing_heatmap`; drawn under scale colours, press rules and host lights.
+
+## Channels and MIDI in
+
+- Any action takes `"channel"`; a pad group can set its own: `"pad_channel": 1`, and drum layout can use `"drum_channel": 10`.
+- `"midi_in": { "light_notes": true, "clock": "follow" }` lights pads for incoming notes and follows incoming clock and start/stop.
+- Notes are always released exactly as sent, even if settings change while a key is held.
 
 ## Feature switches
 
