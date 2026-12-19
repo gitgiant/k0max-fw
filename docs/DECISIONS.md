@@ -9,7 +9,7 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 
 ## Architecture
 - **Smart numpad.** Scales, chord mode, layouts and key mapping live in the firmware; it plays standalone with no host.
-- **Config bridge: MIDI SysEx over USB.** Edited on a web page (Web MIDI, desktop Chrome). The ESP synth's existing web dashboard can host the editor and relay SysEx; it costs nothing during play (pushes happen only on save). The editor could instead live on GitHub Pages.
+- **Config bridge: MIDI SysEx over USB.** Edited on a web page (Web MIDI, desktop Chrome). The ESP synth's existing web dashboard can host the editor and relay SysEx; it costs nothing during play (pushes happen only on save). Decided: the editor is a standalone page on GitHub Pages (public repo); the ESP dashboard links to or embeds it and can relay SysEx.
 - **WebUSB landing page:** the numpad advertises the editor URL so Chrome offers it on plug-in.
 - iPhone: Safari has no Web MIDI, so no phone editing for now.
 - The numpad is never the editing UI; it stores and plays.
@@ -62,4 +62,4 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 
 ## Open
 - SysEx message format and manufacturer ID.
-- Editor location (ESP dashboard vs GitHub Pages).
+- Which public repo hosts the editor (Pages needs a public repo on the free plan).
