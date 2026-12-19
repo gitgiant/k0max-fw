@@ -55,6 +55,7 @@ F0 7D <protocol> <command> <payload…> F7
 | `30` | Select | what, value | ACK. What: 0 profile, 1 layout, 2 scale, 3 root, 4 octave + 1, 5 channel, 6 mode (0 controller, 1 number pad; firmware 0.5 on). Value: the number, or `7F` next, `7E` previous |
 | `31` | Action | packed action (4 bytes) | ACK. Runs any action as a short press |
 | `32` | Press | slot, 1 down or 0 up | ACK. The key goes down or up as under a finger: its notes go out, its press rules light. The host must send the up. Refused (value) for a down while a number pad. Firmware 0.5 on |
+| `33` | Boot | `44 46 55` ("DFU") | ACK, then the numpad restarts into its bootloader, to be flashed. Firmware 0.8 on |
 
 The buffer holds one profile. To read a profile: Load, then Read it in chunks. To change one: Write all of it in chunks, then Commit with its checksum: start at `5A`, then for each byte `sum = (sum * 31 + byte) & FF`. A profile that fails the numpad's checks (a channel of 0, an unknown action) is refused whole. Commit to `7F` and Select change what plays but store nothing; Save, and Commit to a place, write to the numpad's storage.
 

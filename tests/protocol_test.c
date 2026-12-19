@@ -136,7 +136,7 @@ int main(void) {
     // Identify: what the numpad is and how much it holds.
     start();
     send(CMD_IDENTIFY, -1);
-    got("identify", "f0 7d 01 01 01 00 07 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
+    got("identify", "f0 7d 01 01 01 00 08 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
     is("the profile size it reports", reply[12] << 7 | reply[13], sizeof(k0_profile_t));
     is("the storage size it reports", reply[14] << 7 | reply[15], K0_STORAGE_SIZE);
 
@@ -242,6 +242,17 @@ int main(void) {
     tap(S_P0, 1500);
     send(CMD_STATE, -1);
     got("all off again", "f0 7d 01 02 03 03 00 01 04 01 00 00 00 00 f7");
+
+    // The bootloader, only when spelled out.
+    log_[0] = 0;
+    send(CMD_BOOT, -1);
+    acked("boot needs its word", CMD_BOOT, ST_LENGTH);
+    send(CMD_BOOT, 'D', 'F', 'X', -1);
+    acked("and the right one", CMD_BOOT, ST_VALUE);
+    sent("no restart so far", "");
+    send(CMD_BOOT, 'D', 'F', 'U', -1);
+    acked("boot", CMD_BOOT, ST_OK);
+    sent("into the bootloader", "bootloader;");
 
     send(CMD_SELECT, K0_SELECTS, 0, -1);
     acked("nothing else to select", CMD_SELECT, ST_VALUE);

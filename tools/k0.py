@@ -4,6 +4,7 @@
   tools/k0.py identify     what the numpad is
   tools/k0.py state        its profile, layout, scale, root, octave, channel
   tools/k0.py watch        prints the state whenever it changes (Ctrl-C to stop)
+  tools/k0.py dfu          restarts it into its bootloader, to be flashed (firmware 0.8 on)
   tools/k0.py check        sends every command and checks every answer; leaves the numpad's
                            profiles and tables as they were (its lights end up released)
 
@@ -21,7 +22,7 @@ ID, PROTOCOL = 0x7D, 1
 IDENTIFY, STATE, PUSH = 0x01, 0x02, 0x03
 LOAD, READ, WRITE, COMMIT, SAVE, FACTORY, TABLES, SCALE, CHORD = 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x18, 0x19, 0x1A
 LIGHT_KEY, LIGHT_FRAME, LIGHT_TRANSPARENT, LIGHT_RELEASE, LIGHT_LEVEL, LIGHTS, RULE = 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26
-SELECT, ACTION, PRESS, ACK = 0x30, 0x31, 0x32, 0x7F
+SELECT, ACTION, PRESS, BOOT, ACK = 0x30, 0x31, 0x32, 0x33, 0x7F
 OK, UNKNOWN, LENGTH, VALUE, CHECKSUM, WRONG_PROTOCOL = range(6)
 LIVE, PADS, CONTROLS, ALL, DOWN, UP = 0x7F, 0x7D, 0x7E, 0x7F, 0x7E, 0x7F
 SEL_PROFILE, SEL_LAYOUT, SEL_SCALE, SEL_ROOT, SEL_OCTAVE, SEL_CHANNEL, SEL_MODE = range(7)
@@ -332,7 +333,7 @@ def check(k0):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("identify", "state", "watch", "check"))
+    parser.add_argument("command", choices=("identify", "state", "watch", "dfu", "check"))
     parser.add_argument("--port", default="K0 Max", help="part of the MIDI port's name")
     parser.add_argument("--sim", metavar="PROGRAM", help="talk to the stand-in numpad instead")
     args = parser.parse_args()
@@ -343,6 +344,9 @@ def main():
         print(k0.identify())
     if args.command == "state":
         print(k0.state())
+    if args.command == "dfu":
+        k0.ask(BOOT, *b"DFU")
+        print("restarting into the bootloader")
     if args.command == "watch":
         print(k0.state())
         k0.ask(PUSH, 1)

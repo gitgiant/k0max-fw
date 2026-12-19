@@ -136,7 +136,7 @@ Nothing here knows about any one synth: the receiver decides what a note or the 
 
 The first start of a build whose stored profile format changed (M3 did) clears the saved profiles.
 
-1. Put the numpad in DFU mode. With this firmware: Fn + Enter, or hold Fn while plugging it in (this
+1. Put the numpad in DFU mode (from firmware 0.8, `./build.sh flash` does this itself, with `tools/k0.py dfu`). With this firmware: Fn + Enter, or hold Fn while plugging it in (this
    also clears the saved settings and profiles). From stock firmware: unplug it, set the switch to Cable, hold the
    reset button under the `0` keycap (or the top-left key next to the knob, Esc), plug it in.
 2. `./build.sh flash` (needs `dfu-util`).

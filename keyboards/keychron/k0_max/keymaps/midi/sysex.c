@@ -323,6 +323,12 @@ static uint8_t run(uint8_t command, const uint8_t *d, uint16_t n, uint32_t now, 
             if (d[0] >= K0_KEYS || d[1] > 1 || (d[1] && k0_port_mode())) return ST_VALUE;
             if (k0_key(d[0], d[1], now)) k0_lights_key(d[0], d[1], now);
             return ST_OK;
+        case CMD_BOOT:
+            // Spelled out, so that no stray message does this.
+            if (n != 3) return ST_LENGTH;
+            if (d[0] != 'D' || d[1] != 'F' || d[2] != 'U') return ST_VALUE;
+            k0_port_bootloader();
+            return ST_OK;
     }
     return ST_UNKNOWN;
 }

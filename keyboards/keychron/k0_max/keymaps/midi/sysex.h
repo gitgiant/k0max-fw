@@ -13,7 +13,7 @@
 #define K0_SYSEX_ID 0x7D // the ID kept for non-commercial use
 #define K0_PROTOCOL 1
 #define K0_FIRMWARE_MAJOR 0
-#define K0_FIRMWARE_MINOR 7
+#define K0_FIRMWARE_MINOR 8
 
 // A message is F0 7D <protocol> <command> <payload> F7. Replies carry the command's own number.
 enum k0_command {
@@ -44,6 +44,7 @@ enum k0_command {
     CMD_SELECT = 0x30,
     CMD_ACTION = 0x31,
     CMD_PRESS  = 0x32, // a key goes down or up, as under a finger
+    CMD_BOOT   = 0x33, // "DFU": restarts into the bootloader, for flashing
 
     CMD_ACK = 0x7F, // <command> <enum k0_status>
 };
@@ -70,4 +71,5 @@ void k0_sysex_tick(void);
 // Provided by the firmware (or the test).
 void    k0_port_sysex(const uint8_t *message, uint16_t size); // sends a whole message, F0 to F7
 uint8_t k0_port_mode(void);                                   // 0: controller, 1: number pad
+void    k0_port_bootloader(void);                             // restarts into the bootloader, once the answer has gone out
 void    k0_port_controller(void);                             // back from the number pad to the controller

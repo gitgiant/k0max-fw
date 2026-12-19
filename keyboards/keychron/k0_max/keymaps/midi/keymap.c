@@ -155,9 +155,20 @@ void keyboard_post_init_user(void) {
     midi_register_sysex_callback(&midi_device, sysex_in);
 }
 
+// A host asked for the bootloader: its answer goes out first.
+static uint32_t boot_at;
+
+void k0_port_bootloader(void) {
+    boot_at = timer_read32() | 1;
+}
+
 void housekeeping_task_user(void) {
     k0_tick(timer_read32());
     k0_sysex_tick();
+    if (boot_at && timer_elapsed32(boot_at) > 200) {
+        k0_release_all();
+        reset_keyboard();
+    }
 }
 
 // The host's lights and the press rules, over whatever the numpad's own lighting drew. They
