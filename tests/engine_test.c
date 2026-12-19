@@ -2,17 +2,42 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "engine.h"
 
-static char log_[4096];
+static char log_[16384];
 static int  failed, checks;
 
 void k0_port_note_on(uint8_t c, uint8_t n, uint8_t v) { sprintf(log_ + strlen(log_), "on %d %d %d;", c, n, v); }
 void k0_port_note_off(uint8_t c, uint8_t n) { sprintf(log_ + strlen(log_), "off %d %d;", c, n); }
 void k0_port_cc(uint8_t c, uint8_t n, uint8_t v) { sprintf(log_ + strlen(log_), "cc %d %d %d;", c, n, v); }
 void k0_port_numpad(void) { strcat(log_, "numpad;"); }
+void k0_port_program(uint8_t c, uint8_t n) { sprintf(log_ + strlen(log_), "program %d %d;", c, n); }
+void k0_port_transport(uint8_t what) { sprintf(log_ + strlen(log_), "transport %d;", what); }
+
+// Storage that outlives k0_init, as the numpad's does a power cycle.
+static uint8_t storage[K0_STORAGE_SIZE];
+static int     storage_news, writes;
+void k0_port_read(uint16_t offset, void *data, uint16_t size) {
+    if (offset + size > sizeof storage) failed++, printf("FAIL read past the end of storage\n");
+    else memcpy(data, storage + offset, size);
+}
+void k0_port_write(uint16_t offset, const void *data, uint16_t size) {
+    writes++;
+    if (offset + size > sizeof storage) failed++, printf("FAIL write past the end of storage\n");
+    else memcpy(storage + offset, data, size);
+}
+void k0_port_storage_new(void) { storage_news++; }
+
+// A numpad with nothing stored.
+static void fresh(void) {
+    memset(storage, 0xFF, sizeof storage);
+    k0_init();
+}
+
+static void run(uint8_t type, uint8_t a) { k0_run((k0_action_t){type, 0, a, 0}); }
 
 // Compares what was sent since the last check with want, and clears it.
 static void sent(const char *what, const char *want) {
@@ -41,7 +66,7 @@ int main(void) {
     k0_profile_t *p;
 
     // Scales: every one starts on the root, fits an octave, and the pads rise.
-    k0_init();
+    fresh();
     p = k0_profile();
     for (int s = 0; s < K0_SCALES; s++) {
         p->scale = s;
@@ -63,7 +88,7 @@ int main(void) {
     is("a note past 127 is not played", k0_pad_note(14), -1);
 
     // Pads fire on press, with no wait.
-    k0_init();
+    fresh();
     p = k0_profile();
     is("pad press is taken", k0_key(S_P1, true, 0), 1);
     sent("pad 0 down", "on 1 60 127;");
@@ -77,7 +102,7 @@ int main(void) {
     k0_key(S_P2, true, 100);
     tap(S_M1, 110);    // octave up
     tap(S_PLUS, 140);  // root up
-    tap(S_M3, 170);    // channel up
+    run(ACT_CHANNEL, K0_UP);
     k0_key(S_ENTER, true, 200);
     k0_key(S_ENTER, false, 220); // scale next
     is("octave", p->octave, 5);
@@ -92,7 +117,7 @@ int main(void) {
     sent("new settings apply to the next press", "on 2 75 127;off 2 75;"); // C#5 minor, 2nd degree
 
     // Limits and wrapping.
-    k0_init();
+    fresh();
     p = k0_profile();
     for (int i = 0; i < 20; i++) tap(S_M1, i * 50);
     is("octave stops at 9", p->octave, 9);
@@ -102,14 +127,14 @@ int main(void) {
     is("root wraps down", p->root, 11);
     tap(S_PLUS, 0);
     is("root wraps up", p->root, 0);
-    tap(S_M4, 0);
+    run(ACT_CHANNEL, K0_DOWN);
     is("channel wraps down", p->channel, 16);
-    tap(S_M3, 0);
+    run(ACT_CHANNEL, K0_UP);
     is("channel wraps up", p->channel, 1);
     sent("none of that sends MIDI", "");
 
     // Tap and hold on one key (Enter: tap = next scale, hold = previous).
-    k0_init();
+    fresh();
     p = k0_profile();
     k0_key(S_ENTER, true, 1000);
     k0_tick(1199);
@@ -135,16 +160,18 @@ int main(void) {
     k0_key(S_ENTER, false, 300);
 
     // Momentary controller (the 0 key is the sustain pedal).
-    k0_init();
+    fresh();
     p = k0_profile();
     k0_key(S_P0, true, 0);
     sent("sustain down", "cc 1 64 127;");
-    tap(S_M3, 10);
+    run(ACT_CHANNEL, K0_UP);
     k0_key(S_P0, false, 50);
     sent("sustain up on the channel it went down on", "cc 1 64 0;");
 
     // Hold-only key (dot: hold = number pad). Held notes stop, and their releases do nothing.
-    k0_init();
+    fresh();
+    p = k0_profile();
+    p->slots[S_DOT].tap.type = ACT_NONE;
     tap(S_DOT, 0);
     k0_tick(500);
     sent("a tap on a hold-only key does nothing", "");
@@ -165,7 +192,7 @@ int main(void) {
     is("no such slot", k0_key(K0_NO_SLOT, true, 0), 0);
 
     // Panic.
-    k0_init();
+    fresh();
     k0_key(S_P1, true, 0);
     k0_key(S_P3, true, 0);
     log_[0] = 0;
@@ -179,7 +206,7 @@ int main(void) {
     sent("no second note-off", "");
 
     // Two keys on one note: it sounds until the last is released.
-    k0_init();
+    fresh();
     p = k0_profile();
     p->slots[S_M1].tap = (k0_action_t){ACT_NOTE, 0, 60};
     p->slots[S_M2].tap = (k0_action_t){ACT_NOTE, 10, 36}; // on channel 10
@@ -193,7 +220,7 @@ int main(void) {
     sent("an action's own channel", "on 10 36 127;off 10 36;");
 
     // Toggling controller.
-    p->slots[S_M3].tap = (k0_action_t){ACT_CC, K0_TOGGLE, 80, 127};
+    p->slots[S_M3] = (k0_slot_t){{ACT_CC, K0_TOGGLE, 80, 127}};
     tap(S_M3, 0);
     tap(S_M3, 50);
     tap(S_M3, 100);
@@ -210,7 +237,7 @@ int main(void) {
     sent("hold note ends on release", "off 1 41;");
 
     // Knob: absolute values, each with its own position, clamped.
-    k0_init();
+    fresh();
     p = k0_profile();
     k0_knob(true);
     k0_knob(true);
@@ -252,6 +279,222 @@ int main(void) {
     is("run", p->octave, 5);
     k0_run((k0_action_t){ACT_NOTE, 0, 50});
     sent("a run note is released at once", "on 1 50 127;off 1 50;");
+
+    // ---- M2 ----
+
+    // Layouts.
+    fresh();
+    p = k0_profile();
+    uint8_t n[K0_MAX_NOTES];
+    p->layout = LAY_ISO;
+    is("iso row 0", k0_pad_note(2), 64);
+    is("iso row 1 starts 3 degrees up", k0_pad_note(3), 65);
+    is("iso row 4", k0_pad_note(14), 60 + 24 + 0); // degree 14 = two octaves
+    p->row_offset = 2;
+    is("iso with another offset", k0_pad_note(3), 64);
+    p->layout = LAY_CHROMATIC;
+    is("chromatic", k0_pad_note(14), 74);
+    p->layout = LAY_DRUM;
+    is("drum pad 0", k0_pad_note(0), 36);
+    is("drum pad 1", k0_pad_note(1), 38);
+    p->layout = LAY_CHORD;
+    is("chord pad: three notes", k0_pad_notes(0, n), 3);
+    is("C", n[0], 60);
+    is("E", n[1], 64);
+    is("G", n[2], 67);
+    k0_pad_notes(1, n);
+    is("ii is minor: D", n[0], 62);
+    is("F", n[1], 65);
+    is("A", n[2], 69);
+    p->chord = CH_SEVENTH;
+    is("seventh: four notes", k0_pad_notes(4, n), 4);
+    is("G7 has F on top", n[3], 77);
+    p->chord = CH_NINTH;
+    is("ninth: five notes", k0_pad_notes(0, n), 5);
+    is("D on top", n[4], 74);
+    p->chord = CH_SUS4;
+    k0_pad_notes(0, n);
+    is("sus4", n[1], 65);
+    p->chord = CH_POWER;
+    is("power: two notes", k0_pad_notes(0, n), 2);
+    p->octave = 9;
+    p->root   = 2;
+    p->chord  = CH_TRIAD;
+    is("chord notes past 127 are left out", k0_pad_notes(0, n), 2);
+
+    // A chord pad: all its notes on, and the same ones off after a change.
+    fresh();
+    p = k0_profile();
+    p->layout = LAY_CHORD;
+    k0_key(S_P1, true, 0);
+    sent("chord down", "on 1 60 127;on 1 64 127;on 1 67 127;");
+    k0_key(S_P3, true, 10); // E minor: shares E and G
+    sent("second chord", "on 1 64 127;on 1 67 127;on 1 71 127;");
+    run(ACT_LAYOUT, LAY_SCALE);
+    k0_key(S_P1, false, 20);
+    sent("shared notes go on sounding", "off 1 60;");
+    k0_key(S_P3, false, 30);
+    sent("until their last key", "off 1 64;off 1 67;off 1 71;");
+
+    // Chord actions on any key; drums on their own channel.
+    p->slots[S_M1].tap = (k0_action_t){ACT_CHORD, 0, CH_SEVENTH, 4};
+    p->slots[S_M2].tap = (k0_action_t){ACT_CHORD, 0, CH_MIN7, 57};
+    tap(S_M1, 0);
+    sent("diatonic chord action", "on 1 67 127;on 1 71 127;on 1 74 127;on 1 77 127;off 1 67;off 1 71;off 1 74;off 1 77;");
+    tap(S_M2, 0);
+    sent("fixed chord action", "on 1 57 127;on 1 60 127;on 1 64 127;on 1 67 127;off 1 57;off 1 60;off 1 64;off 1 67;");
+    p->layout       = LAY_DRUM;
+    p->drum_channel = 10;
+    tap(S_P2, 0);
+    sent("drum channel", "on 10 38 127;off 10 38;");
+    p->slots[S_P2].tap.flags = 3;
+    tap(S_P2, 0);
+    sent("a pad's own channel wins", "on 3 38 127;off 3 38;");
+
+    // Layout cycling and momentary settings.
+    fresh();
+    p = k0_profile();
+    tap(S_M4, 0);
+    is("layout next", p->layout, LAY_ISO);
+    for (int i = 0; i < 4; i++) tap(S_M4, 100 * i);
+    is("layouts wrap", p->layout, LAY_SCALE);
+    p->slots[S_PLUS] = (k0_slot_t){{ACT_LAYOUT, K0_MOMENTARY, LAY_CHORD}};
+    k0_key(S_PLUS, true, 0);
+    is("momentary layout while held", p->layout, LAY_CHORD);
+    k0_key(S_P1, true, 5);
+    k0_key(S_PLUS, false, 10);
+    is("and back on release", p->layout, LAY_SCALE);
+    k0_key(S_P1, false, 20);
+    sent("the chord started meanwhile ends whole", "on 1 60 127;on 1 64 127;on 1 67 127;off 1 60;off 1 64;off 1 67;");
+    p->slots[S_MINUS] = (k0_slot_t){{ACT_OCTAVE, K0_MOMENTARY, K0_UP}};
+    k0_key(S_MINUS, true, 0);
+    is("momentary octave", p->octave, 5);
+    k0_key(S_MINUS, false, 10);
+    is("octave back", p->octave, 4);
+
+    // Velocity: accent while held, humanize within its spread.
+    fresh();
+    p = k0_profile();
+    p->velocity = 90;
+    p->accent   = 120;
+    p->slots[S_P0] = (k0_slot_t){{ACT_ACCENT}};
+    tap(S_P1, 0);
+    k0_key(S_P0, true, 30);
+    tap(S_P1, 40);
+    k0_key(S_P0, false, 70);
+    tap(S_P1, 80);
+    sent("accent", "on 1 60 90;off 1 60;on 1 60 120;off 1 60;on 1 60 90;off 1 60;");
+    p->humanize = 10;
+    int low = 127, high = 0;
+    for (int i = 0; i < 300; i++) {
+        tap(S_P1, 100 + i * 37);
+        int v = atoi(strrchr(log_, 'n') + 7); // "on 1 60 <v>;off 1 60;"
+        if (v < low) low = v;
+        if (v > high) high = v;
+        log_[0] = 0;
+    }
+    is("humanize reaches its lowest", low, 80);
+    is("humanize reaches its highest", high, 100);
+    p->velocity = 125;
+    for (int i = 0; i < 300; i++) tap(S_P1, i * 41);
+    is("never past 127", strstr(log_, " 128;") || strstr(log_, " 13"), 0);
+    log_[0] = 0;
+
+    // Latch: notes ring after release; the next notes after a pause replace them.
+    fresh();
+    tap(S_DOT, 0); // latch on
+    tap(S_P1, 100);
+    sent("latched note rings", "on 1 60 127;");
+    k0_key(S_P2, true, 200);
+    k0_key(S_P3, true, 210);
+    k0_key(S_P2, false, 220);
+    k0_key(S_P3, false, 230);
+    sent("new notes replace it, and ring together", "off 1 60;on 1 62 127;on 1 64 127;");
+    tap(S_P3, 300);
+    sent("the same note again", "off 1 62;off 1 64;on 1 64 127;");
+    tap(S_DOT, 400); // latch off
+    sent("latch off stops them", "off 1 64;");
+    tap(S_DOT, 500);
+    tap(S_P1, 600);
+    log_[0] = 0;
+    tap(S_BKSP, 700);
+    is("panic stops latched notes", strncmp(log_, "off 1 60;cc 1 123 0;", 20), 0);
+    log_[0] = 0;
+    tap(S_P1, 800);
+    k0_key(S_M3, true, 900);
+    k0_key(S_M3, false, 910); // next profile
+    sent("so does a change of profile", "on 1 60 127;off 1 60;");
+
+    // Program change and transport.
+    k0_run((k0_action_t){ACT_PROGRAM, 4, 17});
+    run(ACT_TRANSPORT, TR_START);
+    run(ACT_TRANSPORT, TR_STOP);
+    run(ACT_TRANSPORT, TR_CONTINUE);
+    sent("program and transport", "program 4 17;transport 0;transport 1;transport 2;");
+
+    // Profiles: the five layouts come first; changes are kept only when saved, and survive
+    // a power cycle, as does the profile last chosen.
+    memset(storage, 0xFF, sizeof storage);
+    storage_news = 0;
+    k0_init();
+    p = k0_profile();
+    is("empty storage is set up once", storage_news, 1);
+    is("starts on profile 0", k0_profile_index(), 0);
+    for (int i = 0; i < K0_LAYOUTS; i++) {
+        k0_select_profile(i);
+        is("factory profile's layout", p->layout, i);
+    }
+    is("drums are on channel 10", p->drum_channel, 10);
+    is("named", strcmp(p->name, "Drums"), 0);
+    k0_select_profile(0);
+    tap(S_M1, 0);      // octave up
+    tap(S_ENTER, 100); // minor
+    p->slots[S_P1].tap = (k0_action_t){ACT_NOTE, 0, 99};
+    tap(S_M3, 200); // next profile, unsaved
+    is("on profile 1", k0_profile_index(), 1);
+    k0_key(S_M3, true, 300);
+    k0_tick(500); // hold: previous
+    k0_key(S_M3, false, 600);
+    is("back on profile 0", k0_profile_index(), 0);
+    is("unsaved changes are gone", p->octave, 4);
+    tap(S_M1, 700);
+    tap(S_ENTER, 800);
+    p->slots[S_P1].tap = (k0_action_t){ACT_NOTE, 0, 99};
+    k0_key(S_M4, true, 900);
+    k0_tick(1100); // hold: save
+    k0_key(S_M4, false, 1200);
+    k0_select_profile(6);
+    writes = 0;
+    k0_init(); // power cycle
+    is("starting up writes nothing", writes, 0);
+    is("comes back on the profile last chosen", k0_profile_index(), 6);
+    is("an unsaved place is the factory profile", strcmp(p->name, "Spare 7"), 0);
+    k0_select_profile(0);
+    is("saved octave", p->octave, 5);
+    is("saved scale", p->scale, SC_MINOR);
+    is("saved slot", p->slots[S_P1].tap.a, 99);
+    is("the others are untouched", (k0_select_profile(1), p->layout), LAY_ISO);
+    is("no setup the second time", storage_news, 1);
+    run(ACT_PROFILE, K0_DOWN);
+    run(ACT_PROFILE, K0_DOWN);
+    is("profiles wrap", k0_profile_index(), 7);
+    run(ACT_PROFILE, 3);
+    is("profile by number", k0_profile_index(), 3);
+
+    // Damaged storage falls back to the factory profile instead of loading rubbish.
+    k0_select_profile(0);
+    storage[4 + 1 + K0_NAME + 3] = 200; // the saved profile's scale
+    k0_init();
+    is("bad checksum: factory profile", p->octave, 4);
+    p->scale = 200; // a bad value saved with a good checksum
+    k0_save();
+    k0_init();
+    is("bad value: factory profile", p->scale, SC_MAJOR);
+    is("pads still play", k0_pad_note(0), 60);
+    storage[2] = 99; // another format
+    k0_init();
+    is("unknown format: set up again", storage_news, 2);
+    log_[0] = 0;
 
     printf("%d checks, %d failed\n", checks, failed);
     return failed != 0;

@@ -6,9 +6,9 @@ clones beside these files; only the keymap lives here.
 
 ## What it does
 
-The plan is in [docs/PRD.md](docs/PRD.md). Built so far (milestone M1): the controller engine,
-`keyboards/keychron/k0_max/keymaps/midi/engine.c`. Every key is a slot holding a tap and a hold
-action; the default profile below is only a table in `k0_init`.
+The plan is in [docs/PRD.md](docs/PRD.md). Built so far (milestones M1 and M2): the controller
+engine, `keyboards/keychron/k0_max/keymaps/midi/engine.c`. Every key is a slot holding a tap and a
+hold action, and 8 profiles are kept in the numpad; the factory profiles are a table in `k0_factory`.
 
 Three layers (Bluetooth, 2.4 G, RGB and VIA are kept from Keychron's firmware; VIA's keys for the
 controller layer are ignored, as the slot table owns it):
@@ -19,21 +19,37 @@ controller layer are ignored, as the slot table owns it):
 | Number pad | The stock keys | Volume |
 | Fn (hold the bottom-left key) | See below | RGB brightness |
 
-Controller layer, default profile (C major, pad 0 is note 60, channel 1, velocity 127):
+Controller layer, factory profiles (C major, pad 0 is note 60, channel 1, velocity 127):
 
 | Key | Does |
 |---|---|
-| The 15 same-size keys (1 2 3 up to Esc Del Tab) | Pads: the scale's notes, rising left to right and bottom to top from `1`. They sound on key-down |
+| The 15 same-size keys (1 2 3 up to Esc Del Tab) | Pads, numbered from `1` left to right and bottom to top. They sound on key-down; what they play is the layout |
 | M1 / M2 | Octave up / down |
-| M3 / M4 | MIDI channel up / down |
+| M3 | Tap: next profile. Hold: previous profile |
+| M4 | Tap: next layout. Hold: save this profile as it is now |
 | `-` / `+` | Root down / up a semitone |
 | Enter | Tap: next scale. Hold: previous scale (21 built in) |
-| `0` | Sustain pedal (controller 64) while held |
+| `0` | Sustain pedal (controller 64) while held. In Drums: accent (harder hits) while held |
 | Backspace | All notes off, on every channel |
-| `.` held | Switch to the number pad (Fn + `-` comes back) |
+| `.` | Tap: latch on / off (notes ring on until the next ones). Hold: switch to the number pad (Fn + `-` comes back) |
 | Knob press | Nothing of its own: push and turn is the second knob |
 
+| Profile | Layout: a pad plays |
+|---|---|
+| 1 Scale | The scale's next note |
+| 2 Iso | The scale in rows of three, each row starting three notes above the one below |
+| 3 Chromatic | The next semitone |
+| 4 Chords | A triad built on the scale's next note |
+| 5 Drums | A General MIDI drum, on channel 10 |
+| 6 to 8 | Spares, as profile 1 |
+
+A change (octave, root, scale, layout, channel) lasts until another profile is chosen or the power
+goes, unless M4 is held to save it. The numpad starts on the profile last chosen.
 A key's release always stops exactly the notes its press started, whatever was changed in between.
+
+Other actions exist for the editor to come (M4) and are not on a key yet: a note, a chord or a
+controller on any key, program change, start / stop / continue, and any setting held only while
+a key is down.
 
 Fn layer, added to Keychron's (its Bluetooth, 2.4 G, RGB and media keys are unchanged):
 
@@ -63,7 +79,7 @@ Nothing here knows about any one synth: the receiver decides what a note or the 
 ## Flash
 
 1. Put the numpad in DFU mode. With this firmware: Fn + Enter, or hold Fn while plugging it in (this
-   also clears the saved settings). From stock firmware: unplug it, set the switch to Cable, hold the
+   also clears the saved settings and profiles). From stock firmware: unplug it, set the switch to Cable, hold the
    reset button under the `0` keycap (or the top-left key next to the knob, Esc), plug it in.
 2. `./build.sh flash` (needs `dfu-util`).
 
@@ -72,8 +88,8 @@ is in the chip's ROM, so a bad build cannot lock the numpad out.
 
 ## Planned
 
-Milestones M2 to M6 of [docs/PRD.md](docs/PRD.md): the other pad layouts and chords, profiles kept
-in the numpad, a SysEx protocol, the web editor, lights.
+Milestones M3 to M6 of [docs/PRD.md](docs/PRD.md): a SysEx protocol, the web editor, lights,
+combos, a step sequencer and a looper.
 
 ## Licence
 

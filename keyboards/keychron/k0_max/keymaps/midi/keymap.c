@@ -93,6 +93,41 @@ void k0_port_numpad(void) {
     layer_on(NUM);
 }
 
+void k0_port_program(uint8_t channel, uint8_t program) {
+    midi_send_programchange(&midi_device, channel - 1, program);
+}
+
+void k0_port_transport(uint8_t what) {
+    if (what == TR_START) midi_send_start(&midi_device);
+    if (what == TR_STOP) midi_send_stop(&midi_device);
+    if (what == TR_CONTINUE) midi_send_continue(&midi_device);
+}
+
+// Profiles live in the keymap's own block of the settings storage (EECONFIG_USER_DATA_SIZE).
+_Static_assert(K0_STORAGE_SIZE <= EECONFIG_USER_DATA_SIZE, "profiles do not fit their storage");
+
+void k0_port_read(uint16_t offset, void *data, uint16_t size) {
+    eeprom_read_block(data, EECONFIG_USER_DATABLOCK + offset, size);
+}
+
+void k0_port_write(uint16_t offset, const void *data, uint16_t size) {
+    eeprom_update_block(data, EECONFIG_USER_DATABLOCK + offset, size);
+}
+
+// The first start after this block was added or resized: VIA's saved keys sit after it and have
+// moved, so they are reset too.
+void eeconfig_init_via(void);
+void k0_port_storage_new(void) {
+    eeconfig_init_via();
+}
+
+// A settings reset (Fn held while plugging in, or Keychron's factory reset) forgets the profiles:
+// the engine sets them up again at the next start.
+void eeconfig_init_user_datablock(void) {
+    uint8_t none[4] = {0};
+    k0_port_write(0, none, sizeof none);
+}
+
 void keyboard_post_init_user(void) {
     k0_init();
 }

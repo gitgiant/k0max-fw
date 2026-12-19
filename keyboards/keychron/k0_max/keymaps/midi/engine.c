@@ -40,6 +40,18 @@ static const uint8_t pad_slots[K0_PADS] = {
     S_P1, S_P2, S_P3, S_P4, S_P5, S_P6, S_P7, S_P8, S_P9, S_NUM, S_SLASH, S_STAR, S_ESC, S_DEL, S_TAB,
 };
 
+// Scale degrees a diatonic chord stacks, then semitones of the fixed chords. 0xFF ends a list.
+static const uint8_t chord_steps[K0_CHORDS][K0_MAX_NOTES] = {
+    [CH_TRIAD] = {0, 2, 4, 0xFF},   [CH_SEVENTH] = {0, 2, 4, 6, 0xFF}, [CH_SUS2] = {0, 1, 4, 0xFF},
+    [CH_SUS4] = {0, 3, 4, 0xFF},    [CH_POWER] = {0, 4, 0xFF},         [CH_ADD9] = {0, 2, 4, 8, 0xFF},
+    [CH_NINTH] = {0, 2, 4, 6, 8},   [CH_MAJOR] = {0, 4, 7, 0xFF},      [CH_MINOR] = {0, 3, 7, 0xFF},
+    [CH_DIM] = {0, 3, 6, 0xFF},     [CH_AUG] = {0, 4, 8, 0xFF},        [CH_MAJ7] = {0, 4, 7, 11, 0xFF},
+    [CH_MIN7] = {0, 3, 7, 10, 0xFF}, [CH_DOM7] = {0, 4, 7, 10, 0xFF},
+};
+
+// A General MIDI kit for the drum layout.
+static const uint8_t gm_kit[K0_PADS] = {36, 38, 42, 46, 41, 45, 48, 49, 51, 37, 39, 44, 56, 54, 53};
+
 enum phase {
     IDLE,
     DOWN, // the tap action fired on press and is held
@@ -48,7 +60,7 @@ enum phase {
     DEAD, // pressed, but nothing more will happen until release
 };
 
-enum sent { SENT_NONE, SENT_NOTES, SENT_CC };
+enum sent { SENT_NONE, SENT_NOTES, SENT_CC, SENT_STATE, SENT_ACCENT };
 
 // What a held key sent, so its release undoes exactly that whatever has changed since.
 typedef struct {
@@ -56,63 +68,211 @@ typedef struct {
     uint8_t  toggled;
     uint32_t t0;
     uint8_t  sent, channel, count;
-    uint8_t  data[K0_MAX_NOTES]; // notes, or one controller number
+    uint8_t  data[K0_MAX_NOTES]; // notes; or a controller number; or an action type and the old value
 } held_t;
 
+#define K0_LATCHED 16
+
 static k0_profile_t profile;
+static uint8_t      profile_index;
 static held_t       held[K0_KEYS];
 static int16_t      knob_value[K0_KNOBS];
+static uint8_t      accents; // ACT_ACCENT keys held
+static bool         latch;
+static struct {
+    uint8_t channel, note;
+} latched[K0_LATCHED];
+static uint8_t  latched_count;
+static uint32_t noise = 1;
 
 #define ACT(...) ((k0_action_t){__VA_ARGS__})
+
+_Static_assert(sizeof(k0_profile_t) == K0_NAME + 12 + K0_PADS + 1 + 8 * K0_KEYS + 11 * K0_KNOBS, "k0_profile_t has padding");
 
 k0_profile_t *k0_profile(void) {
     return &profile;
 }
 
-void k0_init(void) {
-    memset(&profile, 0, sizeof profile);
-    memset(held, 0, sizeof held);
-    knob_value[KNOB_TURN] = knob_value[KNOB_PUSH_TURN] = 64;
+uint8_t k0_profile_index(void) {
+    return profile_index;
+}
 
-    profile.channel  = 1;
-    profile.root     = 0;
-    profile.octave   = 4;
-    profile.scale    = SC_MAJOR;
-    profile.velocity = 127;
-    profile.hold_ms  = 200;
+void k0_factory(uint8_t index, k0_profile_t *p) {
+    static const char *const names[K0_PROFILES] = {"Scale", "Iso", "Chromatic", "Chords", "Drums", "Spare 6", "Spare 7", "Spare 8"};
+    memset(p, 0, sizeof *p);
+    strncpy(p->name, names[index % K0_PROFILES], K0_NAME);
+    p->channel    = 1;
+    p->octave     = 4;
+    p->scale      = SC_MAJOR;
+    p->layout     = index < K0_LAYOUTS ? index : LAY_SCALE;
+    p->row_offset = 3;
+    p->chord      = CH_TRIAD;
+    p->velocity   = 127;
+    p->accent     = 127;
+    p->hold_10ms  = 20;
+    memcpy(p->drum_notes, gm_kit, K0_PADS);
 
-    k0_slot_t *s = profile.slots;
+    k0_slot_t *s = p->slots;
     for (uint8_t i = 0; i < K0_PADS; i++) s[pad_slots[i]].tap = ACT(ACT_PAD, 0, i);
     s[S_FN].tap     = ACT(ACT_KEYMAP);
     s[S_M1].tap     = ACT(ACT_OCTAVE, 0, K0_UP);
     s[S_M2].tap     = ACT(ACT_OCTAVE, 0, K0_DOWN);
-    s[S_M3].tap     = ACT(ACT_CHANNEL, 0, K0_UP);
-    s[S_M4].tap     = ACT(ACT_CHANNEL, 0, K0_DOWN);
+    s[S_M3].tap     = ACT(ACT_PROFILE, 0, K0_UP);
+    s[S_M3].hold    = ACT(ACT_PROFILE, 0, K0_DOWN);
+    s[S_M4].tap     = ACT(ACT_LAYOUT, 0, K0_UP);
+    s[S_M4].hold    = ACT(ACT_SAVE);
     s[S_BKSP].tap   = ACT(ACT_ALL_NOTES_OFF);
     s[S_MINUS].tap  = ACT(ACT_ROOT, 0, K0_DOWN);
     s[S_PLUS].tap   = ACT(ACT_ROOT, 0, K0_UP);
     s[S_ENTER].tap  = ACT(ACT_SCALE, 0, K0_UP);
     s[S_ENTER].hold = ACT(ACT_SCALE, 0, K0_DOWN);
     s[S_P0].tap     = ACT(ACT_CC, K0_MOMENTARY, 64, 127); // sustain pedal
+    s[S_DOT].tap    = ACT(ACT_LATCH);
     s[S_DOT].hold   = ACT(ACT_NUMPAD);
 
-    profile.knob[KNOB_TURN]      = (k0_knob_t){KNOB_ABSOLUTE, 30, 2};
-    profile.knob[KNOB_PUSH_TURN] = (k0_knob_t){KNOB_ABSOLUTE, 31, 2};
+    p->knob[KNOB_TURN]      = (k0_knob_t){KNOB_ABSOLUTE, 30, 2};
+    p->knob[KNOB_PUSH_TURN] = (k0_knob_t){KNOB_ABSOLUTE, 31, 2};
+
+    if (p->layout == LAY_CHORD) p->octave = 3;
+    if (p->layout == LAY_DRUM) {
+        p->drum_channel = 10;
+        p->velocity     = 90;
+        s[S_P0].tap     = ACT(ACT_ACCENT); // the 0 key hits harder
+    }
 }
 
-int16_t k0_pad_note(uint8_t pad) {
+// ---- storage ----
+
+#define MAGIC0 'K'
+#define MAGIC1 '0'
+#define FORMAT 1
+#define VALID 0xA5
+#define RECORD (sizeof(k0_profile_t) + 2)
+
+static uint8_t checksum(const k0_profile_t *p) {
+    uint8_t sum = 0x5A;
+    for (const uint8_t *b = (const uint8_t *)p; b < (const uint8_t *)(p + 1); b++) sum = (uint8_t)(sum * 31 + *b);
+    return sum;
+}
+
+// A stored profile is used only if nothing in it can lead the engine astray.
+static bool sane(const k0_profile_t *p) {
+    if (p->channel < 1 || p->channel > 16 || p->root > 11 || p->octave < -1 || p->octave > 9) return false;
+    if (p->scale >= K0_SCALES || p->layout >= K0_LAYOUTS || p->chord >= K0_CHORDS || p->drum_channel > 16) return false;
+    if (p->velocity < 1 || p->velocity > 127 || p->accent < 1 || p->accent > 127) return false;
+    for (uint8_t i = 0; i < K0_KEYS; i++) {
+        if (p->slots[i].tap.type >= K0_ACTION_TYPES || p->slots[i].hold.type >= K0_ACTION_TYPES) return false;
+    }
+    return p->knob[0].mode <= KNOB_ACTIONS && p->knob[1].mode <= KNOB_ACTIONS;
+}
+
+static void load(uint8_t index) {
+    uint8_t mark, sum;
+    k0_port_read(4 + index * RECORD, &mark, 1);
+    k0_port_read(4 + index * RECORD + 1, &profile, sizeof profile);
+    k0_port_read(4 + index * RECORD + 1 + sizeof profile, &sum, 1);
+    if (mark != VALID || sum != checksum(&profile) || !sane(&profile)) k0_factory(index, &profile);
+    profile_index = index;
+    knob_value[KNOB_TURN] = knob_value[KNOB_PUSH_TURN] = 64;
+}
+
+void k0_save(void) {
+    uint8_t mark = VALID, sum = checksum(&profile);
+    k0_port_write(4 + profile_index * RECORD, &mark, 1);
+    k0_port_write(4 + profile_index * RECORD + 1, &profile, sizeof profile);
+    k0_port_write(4 + profile_index * RECORD + 1 + sizeof profile, &sum, 1);
+}
+
+void k0_init(void) {
+    memset(held, 0, sizeof held);
+    accents = latched_count = 0;
+    latch   = false;
+
+    uint8_t header[4];
+    k0_port_read(0, header, 4);
+    if (header[0] != MAGIC0 || header[1] != MAGIC1 || header[2] != FORMAT || header[3] >= K0_PROFILES) {
+        k0_port_storage_new();
+        uint8_t none = 0;
+        for (uint8_t i = 0; i < K0_PROFILES; i++) k0_port_write(4 + i * RECORD, &none, 1);
+        header[0] = MAGIC0, header[1] = MAGIC1, header[2] = FORMAT, header[3] = 0;
+        k0_port_write(0, header, 4);
+    }
+    load(header[3]);
+}
+
+void k0_select_profile(uint8_t index) {
+    if (index >= K0_PROFILES) return;
+    k0_release_all();
+    load(index);
+    k0_port_write(3, &index, 1);
+}
+
+// ---- notes ----
+
+static uint8_t scale_steps(uint8_t *steps) {
     uint16_t mask = k0_scale_masks[profile.scale < K0_SCALES ? profile.scale : SC_CHROMATIC];
-    uint8_t  steps[12], n = 0;
+    uint8_t  n    = 0;
     for (uint8_t i = 0; i < 12; i++) {
         if (mask & B(i)) steps[n++] = i;
     }
-    int16_t note = 12 * (profile.octave + 1) + profile.root + 12 * (pad / n) + steps[pad % n];
-    return note >= 0 && note <= 127 ? note : -1;
+    return n;
 }
 
-static bool sounding_elsewhere(const held_t *self, uint8_t channel, uint8_t note) {
+static int16_t base_note(void) {
+    return 12 * (profile.octave + 1) + profile.root;
+}
+
+// The note a number of scale degrees above the root.
+static int16_t degree_note(uint8_t degree) {
+    uint8_t steps[12], n = scale_steps(steps);
+    return base_note() + 12 * (degree / n) + steps[degree % n];
+}
+
+static uint8_t add_note(uint8_t *notes, uint8_t count, int16_t note) {
+    if (note >= 0 && note <= 127 && count < K0_MAX_NOTES) notes[count++] = note;
+    return count;
+}
+
+// A chord's notes: diatonic ones on scale degree at, fixed ones on root note at.
+static uint8_t chord_notes(uint8_t chord, uint8_t at, uint8_t *notes) {
+    uint8_t count = 0;
+    if (chord >= K0_CHORDS) chord = CH_TRIAD;
+    for (uint8_t i = 0; i < K0_MAX_NOTES && chord_steps[chord][i] != 0xFF; i++) {
+        count = add_note(notes, count, chord < CH_MAJOR ? degree_note(at + chord_steps[chord][i]) : at + chord_steps[chord][i]);
+    }
+    return count;
+}
+
+uint8_t k0_pad_notes(uint8_t pad, uint8_t *notes) {
+    switch (profile.layout) {
+        case LAY_ISO:
+            return add_note(notes, 0, degree_note(pad / 3 * profile.row_offset + pad % 3));
+        case LAY_CHROMATIC:
+            return add_note(notes, 0, base_note() + pad);
+        case LAY_CHORD:
+            return chord_notes(profile.chord < CH_MAJOR ? profile.chord : CH_TRIAD, pad, notes);
+        case LAY_DRUM:
+            return add_note(notes, 0, pad < K0_PADS ? profile.drum_notes[pad] : -1);
+        default:
+            return add_note(notes, 0, degree_note(pad));
+    }
+}
+
+int16_t k0_pad_note(uint8_t pad) {
+    uint8_t notes[K0_MAX_NOTES];
+    return k0_pad_notes(pad, notes) ? notes[0] : -1;
+}
+
+static bool is_latched(uint8_t channel, uint8_t note) {
+    for (uint8_t i = 0; i < latched_count; i++) {
+        if (latched[i].channel == channel && latched[i].note == note) return true;
+    }
+    return false;
+}
+
+static bool held_by_a_key(const held_t *except, uint8_t channel, uint8_t note) {
     for (const held_t *h = held; h < held + K0_KEYS; h++) {
-        if (h == self || h->sent != SENT_NOTES || h->channel != channel) continue;
+        if (h == except || h->sent != SENT_NOTES || h->channel != channel) continue;
         for (uint8_t i = 0; i < h->count; i++) {
             if (h->data[i] == note) return true;
         }
@@ -120,28 +280,72 @@ static bool sounding_elsewhere(const held_t *self, uint8_t channel, uint8_t note
     return false;
 }
 
-// Sends what releasing the key owes and forgets it.
-static void undo(held_t *h) {
-    if (h->sent == SENT_NOTES) {
-        for (uint8_t i = 0; i < h->count; i++) {
-            if (!sounding_elsewhere(h, h->channel, h->data[i])) k0_port_note_off(h->channel, h->data[i]);
-        }
-    } else if (h->sent == SENT_CC) {
-        k0_port_cc(h->channel, h->data[0], 0);
+static bool any_notes_held(void) {
+    for (const held_t *h = held; h < held + K0_KEYS; h++) {
+        if (h->sent == SENT_NOTES) return true;
+    }
+    return false;
+}
+
+static void unlatch(void) {
+    for (uint8_t i = 0; i < latched_count; i++) {
+        if (!held_by_a_key(NULL, latched[i].channel, latched[i].note)) k0_port_note_off(latched[i].channel, latched[i].note);
+    }
+    latched_count = 0;
+}
+
+static void set_state(uint8_t type, uint8_t value);
+
+// Sends what releasing the key owes and forgets it. With stop, notes end even if latch is on.
+static void undo(held_t *h, bool stop) {
+    switch (h->sent) {
+        case SENT_NOTES:
+            for (uint8_t i = 0; i < h->count; i++) {
+                uint8_t note = h->data[i];
+                if (held_by_a_key(h, h->channel, note) || is_latched(h->channel, note)) continue;
+                if (latch && !stop && latched_count < K0_LATCHED) {
+                    latched[latched_count].channel = h->channel;
+                    latched[latched_count++].note  = note;
+                } else {
+                    k0_port_note_off(h->channel, note);
+                }
+            }
+            break;
+        case SENT_CC:
+            k0_port_cc(h->channel, h->data[0], 0);
+            break;
+        case SENT_STATE:
+            set_state(h->data[0], h->data[1]);
+            break;
+        case SENT_ACCENT:
+            if (accents) accents--;
+            break;
     }
     h->sent  = SENT_NONE;
     h->count = 0;
 }
 
-static void play(held_t *h, uint8_t channel, int16_t note) {
-    if (note < 0 || note > 127) return;
-    k0_port_note_on(channel, note, profile.velocity);
-    if (h && h->count < K0_MAX_NOTES) {
-        h->sent             = SENT_NOTES;
-        h->channel          = channel;
-        h->data[h->count++] = note;
+static uint8_t velocity(void) {
+    int16_t v = accents ? profile.accent : profile.velocity;
+    if (profile.humanize) {
+        noise = noise * 1664525u + 1013904223u;
+        v += (int16_t)((noise >> 16) % (2u * profile.humanize + 1)) - profile.humanize;
+    }
+    return v < 1 ? 1 : v > 127 ? 127 : v;
+}
+
+// Starts notes for a key. h records them for the release; NULL for a press released at once.
+static void play(held_t *h, uint8_t channel, const uint8_t *notes, uint8_t count) {
+    if (!count) return;
+    if (latch && !any_notes_held()) unlatch(); // new notes after a pause replace the ringing ones
+    for (uint8_t i = 0; i < count; i++) k0_port_note_on(channel, notes[i], velocity());
+    if (h) {
+        h->sent    = SENT_NOTES;
+        h->channel = channel;
+        h->count   = count;
+        memcpy(h->data, notes, count);
     } else {
-        k0_port_note_off(channel, note); // nothing would release it later
+        for (uint8_t i = 0; i < count; i++) k0_port_note_off(channel, notes[i]);
     }
 }
 
@@ -151,32 +355,75 @@ static uint8_t step(uint8_t value, uint8_t arg, uint8_t low, uint8_t high, bool 
     return arg >= low && arg <= high ? arg : value;
 }
 
-static void panic(void) {
-    for (held_t *h = held; h < held + K0_KEYS; h++) {
-        if (h->sent == SENT_NOTES) undo(h);
+// The settings an action can move and a momentary one puts back. Octave is kept as octave + 1.
+static uint8_t get_state(uint8_t type) {
+    switch (type) {
+        case ACT_SCALE:
+            return profile.scale;
+        case ACT_ROOT:
+            return profile.root;
+        case ACT_OCTAVE:
+            return profile.octave + 1;
+        case ACT_CHANNEL:
+            return profile.channel;
+        default:
+            return profile.layout;
     }
-    for (uint8_t channel = 1; channel <= 16; channel++) k0_port_cc(channel, 123, 0);
+}
+
+static void set_state(uint8_t type, uint8_t value) {
+    switch (type) {
+        case ACT_SCALE:
+            profile.scale = step(profile.scale, value, 0, K0_SCALES - 1, true);
+            break;
+        case ACT_ROOT:
+            profile.root = step(profile.root, value, 0, 11, true);
+            break;
+        case ACT_OCTAVE:
+            profile.octave = (int8_t)step(profile.octave + 1, value, 0, 10, false) - 1;
+            break;
+        case ACT_CHANNEL:
+            profile.channel = step(profile.channel, value, 1, 16, true);
+            break;
+        case ACT_LAYOUT:
+            profile.layout = step(profile.layout, value, 0, K0_LAYOUTS - 1, true);
+            break;
+    }
+}
+
+static void stop_notes(void) {
+    for (held_t *h = held; h < held + K0_KEYS; h++) {
+        if (h->sent == SENT_NOTES) undo(h, true);
+    }
+    unlatch();
 }
 
 void k0_release_all(void) {
     for (held_t *h = held; h < held + K0_KEYS; h++) {
-        undo(h);
+        undo(h, true);
         if (h->phase != IDLE) h->phase = DEAD;
     }
+    unlatch();
 }
 
 // The press side of an action. h records what the release must undo; NULL for a press that is
 // released at once.
 static void fire(k0_action_t a, held_t *h) {
+    uint8_t notes[K0_MAX_NOTES];
     uint8_t channel = a.flags & K0_CHANNEL_MASK;
-    if (channel < 1 || channel > 16) channel = profile.channel;
+    bool    own     = channel >= 1 && channel <= 16;
+    if (!own) channel = profile.channel;
 
     switch (a.type) {
         case ACT_PAD:
-            play(h, channel, k0_pad_note(a.a));
+            if (!own && profile.layout == LAY_DRUM && profile.drum_channel) channel = profile.drum_channel;
+            play(h, channel, notes, k0_pad_notes(a.a, notes));
             break;
         case ACT_NOTE:
-            play(h, channel, a.a);
+            play(h, channel, notes, add_note(notes, 0, a.a));
+            break;
+        case ACT_CHORD:
+            play(h, channel, notes, chord_notes(a.a, a.b, notes));
             break;
         case ACT_CC: {
             uint8_t value = a.b;
@@ -197,19 +444,42 @@ static void fire(k0_action_t a, held_t *h) {
             break;
         }
         case ACT_SCALE:
-            profile.scale = step(profile.scale, a.a, 0, K0_SCALES - 1, true);
-            break;
         case ACT_ROOT:
-            profile.root = step(profile.root, a.a, 0, 11, true);
-            break;
         case ACT_OCTAVE:
-            profile.octave = (int8_t)step(profile.octave + 1, a.a, 0, 10, false) - 1;
-            break;
         case ACT_CHANNEL:
-            profile.channel = step(profile.channel, a.a, 1, 16, true);
+        case ACT_LAYOUT:
+            if ((a.flags & K0_MOMENTARY) && h) {
+                h->sent    = SENT_STATE;
+                h->data[0] = a.type;
+                h->data[1] = get_state(a.type);
+            }
+            set_state(a.type, a.a);
+            break;
+        case ACT_PROGRAM:
+            k0_port_program(channel, a.a & 0x7F);
+            break;
+        case ACT_TRANSPORT:
+            if (a.a <= TR_CONTINUE) k0_port_transport(a.a);
+            break;
+        case ACT_ACCENT:
+            if (h) {
+                h->sent = SENT_ACCENT;
+                accents++;
+            }
+            break;
+        case ACT_LATCH:
+            latch = !latch;
+            if (!latch) unlatch();
+            break;
+        case ACT_PROFILE:
+            k0_select_profile(step(profile_index, a.a, 0, K0_PROFILES - 1, true));
+            break;
+        case ACT_SAVE:
+            k0_save();
             break;
         case ACT_ALL_NOTES_OFF:
-            panic();
+            stop_notes();
+            for (channel = 1; channel <= 16; channel++) k0_port_cc(channel, 123, 0);
             break;
         case ACT_NUMPAD:
             k0_release_all();
@@ -224,27 +494,29 @@ void k0_run(k0_action_t action) {
 
 bool k0_key(uint8_t slot, bool pressed, uint32_t now) {
     if (slot >= K0_KEYS) return false;
-    const k0_slot_t *s = &profile.slots[slot];
-    held_t          *h = &held[slot];
+    k0_slot_t s = profile.slots[slot]; // a copy: the action may load another profile
+    held_t   *h = &held[slot];
+    noise += now;
 
     if (pressed) {
-        if (s->tap.type == ACT_KEYMAP) return false;
+        if (s.tap.type == ACT_KEYMAP) return false;
         if (h->phase != IDLE) return true; // a second press without a release: ignore
         h->t0 = now;
-        if (s->hold.type != ACT_NONE && s->tap.type != ACT_PAD) {
+        if (s.hold.type != ACT_NONE && s.tap.type != ACT_PAD) {
             h->phase = WAIT;
         } else {
             h->phase = DOWN;
-            fire(s->tap, h);
+            fire(s.tap, h);
         }
         return true;
     }
 
     if (h->phase == IDLE) return false;
     if (h->phase == WAIT) {
-        fire(s->tap, h);
+        h->phase = DOWN;
+        fire(s.tap, h);
     }
-    undo(h);
+    undo(h, false);
     h->phase = IDLE;
     return true;
 }
@@ -252,7 +524,7 @@ bool k0_key(uint8_t slot, bool pressed, uint32_t now) {
 void k0_tick(uint32_t now) {
     for (uint8_t slot = 0; slot < K0_KEYS; slot++) {
         held_t *h = &held[slot];
-        if (h->phase == WAIT && now - h->t0 >= profile.hold_ms) {
+        if (h->phase == WAIT && now - h->t0 >= profile.hold_10ms * 10u) {
             h->phase = HELD;
             fire(profile.slots[slot].hold, h);
         }

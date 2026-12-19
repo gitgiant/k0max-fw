@@ -37,6 +37,14 @@ enum k0_action_type {
     ACT_CHANNEL,       // a: 1-16, K0_UP or K0_DOWN
     ACT_ALL_NOTES_OFF, // panic, every channel
     ACT_NUMPAD,        // switch to the plain number pad
+    ACT_CHORD,         // a: enum k0_chord; b: scale degree (diatonic chords) or root note (fixed ones)
+    ACT_PROGRAM,       // a: program number
+    ACT_LAYOUT,        // a: enum k0_layout, K0_UP or K0_DOWN
+    ACT_PROFILE,       // a: 0-7, K0_UP or K0_DOWN
+    ACT_SAVE,          // write the live profile to its place in storage
+    ACT_ACCENT,        // while held, notes use the accent velocity
+    ACT_LATCH,         // toggles latch: notes ring on after release, until the next ones
+    ACT_TRANSPORT,     // a: enum k0_transport
     K0_ACTION_TYPES,
 };
 
@@ -45,7 +53,8 @@ enum k0_action_type {
 
 // Action flags. The low five bits are a channel (1-16) for this action alone; 0 = the profile's.
 #define K0_CHANNEL_MASK 0x1F
-#define K0_MOMENTARY 0x20 // undo on release (a controller goes back to 0)
+#define K0_MOMENTARY 0x20 // undo on release: a controller goes back to 0; a scale, root, octave,
+                          // channel or layout goes back to what it was
 #define K0_TOGGLE 0x40    // a controller alternates between its value and 0
 
 typedef struct {
@@ -71,16 +80,52 @@ typedef struct {
 
 enum { KNOB_TURN, KNOB_PUSH_TURN, K0_KNOBS };
 
+// What the pads (ACT_PAD) play.
+enum k0_layout {
+    LAY_SCALE,     // pad i is scale degree i
+    LAY_ISO,       // scale-locked rows of 3: each row starts row_offset degrees above the one below
+    LAY_CHROMATIC, // pad i is i semitones above the root
+    LAY_CHORD,     // pad i is the profile's chord on scale degree i
+    LAY_DRUM,      // pad i is drum_notes[i], on drum_channel
+    K0_LAYOUTS,
+};
+
+enum k0_chord {
+    // Diatonic: built from the current scale on a degree of it.
+    CH_TRIAD, CH_SEVENTH, CH_SUS2, CH_SUS4, CH_POWER, CH_ADD9, CH_NINTH,
+    // Fixed: the same semitones on any root note.
+    CH_MAJOR, CH_MINOR, CH_DIM, CH_AUG, CH_MAJ7, CH_MIN7, CH_DOM7,
+    K0_CHORDS,
+};
+
+enum k0_transport { TR_START, TR_STOP, TR_CONTINUE };
+
+#define K0_PROFILES 8
+#define K0_NAME 16
+
+// Bytes only, so it is stored as it is (no padding).
 typedef struct {
-    uint8_t   channel;  // 1-16
-    uint8_t   root;     // 0 = C ... 11 = B
-    int8_t    octave;   // pad 0 plays the root in this octave; 4 with root C is note 60
-    uint8_t   scale;    // enum k0_scale
-    uint8_t   velocity; // 1-127
-    uint16_t  hold_ms;
+    char      name[K0_NAME]; // not always 0-terminated
+    uint8_t   channel;       // 1-16
+    uint8_t   root;          // 0 = C ... 11 = B
+    int8_t    octave;        // pad 0 plays the root in this octave; 4 with root C is note 60
+    uint8_t   scale;         // enum k0_scale
+    uint8_t   layout;        // enum k0_layout
+    uint8_t   row_offset;    // LAY_ISO
+    uint8_t   chord;         // LAY_CHORD: a diatonic enum k0_chord
+    uint8_t   drum_channel;  // LAY_DRUM: 1-16, or 0 for the profile's channel
+    uint8_t   velocity;      // 1-127
+    uint8_t   accent;        // velocity while an ACT_ACCENT key is held
+    uint8_t   humanize;      // each note's velocity varies by up to this much either way
+    uint8_t   hold_10ms;     // how long a hold is, in 10 ms
+    uint8_t   drum_notes[K0_PADS];
+    uint8_t   reserved;
     k0_slot_t slots[K0_KEYS];
     k0_knob_t knob[K0_KNOBS];
 } k0_profile_t;
+
+// Storage: a 4-byte header, then for each profile a valid mark, the profile and a checksum.
+#define K0_STORAGE_SIZE (4 + K0_PROFILES * (sizeof(k0_profile_t) + 2))
 
 enum k0_scale {
     SC_MAJOR, SC_MINOR, SC_HARMONIC_MINOR, SC_MELODIC_MINOR, SC_DORIAN, SC_PHRYGIAN, SC_LYDIAN,
@@ -93,8 +138,19 @@ enum k0_scale {
 // Bit n set = n semitones above the root is in the scale.
 extern const uint16_t k0_scale_masks[K0_SCALES];
 
-// Loads the default profile and forgets every held key.
+// Loads the profile last selected from storage (the factory one where storage holds none) and
+// forgets every held key.
 void k0_init(void);
+
+// Fills p with the factory profile for a place: the five layouts, then spares.
+void k0_factory(uint8_t index, k0_profile_t *p);
+
+// Stops what is sounding and switches to another stored profile.
+void k0_select_profile(uint8_t index);
+uint8_t k0_profile_index(void);
+
+// Writes the live profile to its place in storage.
+void k0_save(void);
 
 // The live profile: read it for lights and reports, or change it between key events.
 k0_profile_t *k0_profile(void);
@@ -116,11 +172,22 @@ void k0_run(k0_action_t action);
 // For changes of mode or profile.
 void k0_release_all(void);
 
-// The note pad plays in the current scale, root and octave, or -1 when it is out of MIDI's range.
+// The notes pad plays in the current layout (more than one for a chord), written to notes, which
+// holds K0_MAX_NOTES. Returns how many; notes out of MIDI's range are left out.
+uint8_t k0_pad_notes(uint8_t pad, uint8_t *notes);
+
+// The first of them, or -1.
 int16_t k0_pad_note(uint8_t pad);
 
 // Provided by the firmware (or the test). Channels are 1-16.
 void k0_port_note_on(uint8_t channel, uint8_t note, uint8_t velocity);
 void k0_port_note_off(uint8_t channel, uint8_t note);
 void k0_port_cc(uint8_t channel, uint8_t controller, uint8_t value);
+void k0_port_program(uint8_t channel, uint8_t program);
+void k0_port_transport(uint8_t what); // enum k0_transport
 void k0_port_numpad(void);
+// Storage of K0_STORAGE_SIZE bytes that survives power-off.
+void k0_port_read(uint16_t offset, void *data, uint16_t size);
+void k0_port_write(uint16_t offset, const void *data, uint16_t size);
+// Called once when the storage holds nothing of ours, before it is first written.
+void k0_port_storage_new(void);

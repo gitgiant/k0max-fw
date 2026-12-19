@@ -29,3 +29,6 @@
 #undef BOOTMAGIC_LITE_COLUMN
 #define BOOTMAGIC_LITE_ROW 5
 #define BOOTMAGIC_LITE_COLUMN 0
+
+// Room for the 8 profiles (engine.h, K0_STORAGE_SIZE) and the tables to come.
+#define EECONFIG_USER_DATA_SIZE 2560
