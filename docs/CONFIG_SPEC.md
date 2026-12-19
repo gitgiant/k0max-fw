@@ -129,6 +129,19 @@ Example: `{ "slot": "pads", "color": "#00A0FF", "effect": "ripple", "radius": 4,
 Hosts send these at run time over SysEx (the editor and ESP use the same names):
 `set_key {slot, color, effect, rate}` · `frame [26 colours, slot order]` · `transparent {slot}` · `release` (hand lights back to the numpad) · `level {target, value 0–127, style}` for audio-reactive lights: the host (e.g. the ESP, which knows its own envelopes and output level) sends one small number per update and the numpad draws it locally. `target` is a slot, `pads`, `controls` or `all`; `style` is `meter` (bar up the pad grid), `pulse` (brightness) or `hue` (colour shift).
 
+## Combos, sequencer, looper, background lights
+
+```json
+"combos": [ { "keys": ["p7","p9"], "action": { "octave": "up" } } ],
+"sequencer": { "tracks": [36,38,42,46], "steps": 16, "bpm": 120, "clock": "internal" },
+"background": "typing_heatmap"
+```
+
+- `combos`: control keys only (pads never wait). `action` is any action.
+- `sequencer`: `clock` is `internal` or `midi` (follow host clock). Actions `{ "sequencer": "toggle" }`, `{ "sequencer": "edit" }` (pads become steps).
+- Looper actions: `{ "looper": "record" }`, `{ "looper": "play" }`, `{ "looper": "stop" }`.
+- `background`: `none solid breathing rainbow reactive splash typing_heatmap`; drawn under scale colours, press rules and host lights.
+
 ## Examples
 
 Synth jam: pads in A minor, plus holds chord mode, Enter steps scales, knob is filter cutoff.
