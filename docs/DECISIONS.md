@@ -15,6 +15,8 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 - The numpad is never the editing UI; it stores and plays.
 
 ## Layout
+- **No hard-coded roles.** Every key, the knob turn, knob click and push-and-turn is a slot that can be assigned any action. Pad layouts and the pad/control split are only mapping presets that fill those slots; a profile stores the resulting per-key map.
+- Only fixed behaviour: a recovery escape (hold Fn while plugging in: bootloader / reset profiles) so a bad map can't lock the device out.
 - Default: the 15 same-size keys (3 wide x 5 tall: Esc Del Tab / Num / * / 7 8 9 / 4 5 6 / 1 2 3) are play pads.
 - Remaining keys (M1-M4, Backspace, -, +, Enter, 0, .) are control keys by default. Any key can be set as pad or control.
 - Fn (bottom-left) stays the config/system button.
