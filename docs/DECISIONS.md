@@ -60,5 +60,8 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 - MIDI is USB only. Keychron's radio module (LKBT51) has closed firmware carrying HID only; BLE MIDI on the numpad is infeasible.
 - Wireless option: a battery-powered ESP32-S3 as USB host + BLE MIDI bridge (or CME WIDI Uhost). Cable stays primary for live play.
 
+## SysEx
+- Manufacturer ID 0x7D (non-commercial/DIY), then a protocol version byte so editor and firmware detect mismatches.
+
 ## Open
-- SysEx message format and manufacturer ID.
+- None. Next: PRD, then implementation (first test: push-and-turn on hardware).
