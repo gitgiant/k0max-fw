@@ -46,7 +46,7 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 
 ## Profiles and storage
 - About 8 profiles (layout, scale, root, actions, knob, colours), switched by control action or SysEx.
-- MCU is STM32L432; stock EEPROM emulation is 2 KB (partly used). Proposed: enlarge to ~8 KB (one-time settings reset on first flash). **Pending confirmation.**
+- MCU is STM32L432; stock EEPROM emulation is 2 KB (partly used). Decided: enlarge to ~8 KB (one-time settings reset on first flash; no existing settings to keep).
 
 ## Velocity
 - Fixed per profile, default 127. Accent (hold a key) and humanize as options.
@@ -61,6 +61,5 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 - Wireless option: a battery-powered ESP32-S3 as USB host + BLE MIDI bridge (or CME WIDI Uhost). Cable stays primary for live play.
 
 ## Open
-- Confirm EEPROM enlargement.
 - SysEx message format and manufacturer ID.
 - Editor location (ESP dashboard vs GitHub Pages).
