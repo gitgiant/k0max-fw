@@ -1,0 +1,9 @@
+# Fetched by setup.sh (not stored here)
+qmk_firmware/
+.toolchain/
+.venv/
+# Build output
+*.bin
+*.hex
+*.uf2
+.claude/
