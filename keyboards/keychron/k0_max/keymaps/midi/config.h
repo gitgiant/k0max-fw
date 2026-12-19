@@ -14,3 +14,11 @@
 // The knob: one controller, sent as an absolute value 0-127.
 #define KNOB_CC 30
 #define KNOB_STEP 2
+// Turning while the knob is pushed in sends this controller instead.
+#define KNOB_PUSH_CC 31
+
+// Settings storage enlarged from 2 KB to 8 KB for profiles (resets saved settings once).
+#undef WEAR_LEVELING_LOGICAL_SIZE
+#undef WEAR_LEVELING_BACKING_SIZE
+#define WEAR_LEVELING_LOGICAL_SIZE 8192
+#define WEAR_LEVELING_BACKING_SIZE 16384

@@ -65,15 +65,22 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][2] = {
 #endif // ENCODER_MAP_ENABLE
 // clang-format on
 
-static int16_t knob_value = 64;
+// Turning sends KNOB_CC; turning while the knob is pushed sends KNOB_PUSH_CC, each with its own value.
+static int16_t knob_value[2] = {64, 64};
+static bool    knob_held     = false;
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    // The knob's push is matrix position [0,0] on every layer; track it whatever it is mapped to.
+    if (record->event.type == KEY_EVENT && record->event.key.row == 0 && record->event.key.col == 0) {
+        knob_held = record->event.pressed;
+    }
     if (keycode == CC_DN || keycode == CC_UP) {
         if (record->event.pressed) {
-            knob_value += keycode == CC_UP ? KNOB_STEP : -KNOB_STEP;
-            if (knob_value < 0) knob_value = 0;
-            if (knob_value > 127) knob_value = 127;
-            midi_send_cc(&midi_device, midi_config.channel, KNOB_CC, knob_value);
+            int16_t *v = &knob_value[knob_held ? 1 : 0];
+            *v += keycode == CC_UP ? KNOB_STEP : -KNOB_STEP;
+            if (*v < 0) *v = 0;
+            if (*v > 127) *v = 127;
+            midi_send_cc(&midi_device, midi_config.channel, knob_held ? KNOB_PUSH_CC : KNOB_CC, *v);
         }
         return false;
     }

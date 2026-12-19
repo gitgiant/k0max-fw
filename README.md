@@ -10,7 +10,7 @@ Three layers (Bluetooth, 2.4 G, RGB and VIA are kept from Keychron's firmware):
 
 | Layer | Keys | Knob |
 |---|---|---|
-| MIDI (at power-on) | 26 notes, rising left to right and bottom to top from the `0` key: 48 (C) to 73. Knob press is 74. | Controller 30, value 0 to 127, 2 a click, starting from 64 |
+| MIDI (at power-on) | 26 notes, rising left to right and bottom to top from the `0` key: 48 (C) to 73. Knob press is 74. | Controller 30, value 0 to 127, 2 a click, starting from 64. Turned while pushed in: controller 31, its own value |
 | Number pad | The stock keys | Volume |
 | Fn (hold the bottom-left key) | See below | RGB brightness |
 
@@ -27,6 +27,8 @@ Fn layer, added to Keychron's (its Bluetooth, 2.4 G, RGB and media keys are unch
 Nothing here knows about any one synth: the receiver decides what a note or the controller means.
 Keys can be reassigned in VIA (load `qmk_firmware/keyboards/keychron/k0_max/via_json/`'s file) without
 a rebuild; the knob's two custom keycodes are `CUSTOM(0)` (down) and `CUSTOM(1)` (up).
+
+Settings storage is 8 KB (stock: 2 KB), so the first flash of this build resets saved settings once.
 
 ## Build
 
