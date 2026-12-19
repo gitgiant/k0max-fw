@@ -125,7 +125,7 @@ Run on the numpad with no host round trip.
 ## Host lights (live, not stored)
 
 Hosts send these at run time over SysEx (the editor and ESP use the same names):
-`set_key {slot, color, effect, rate}` · `frame [26 colours, slot order]` · `transparent {slot}` · `release` (hand lights back to the numpad).
+`set_key {slot, color, effect, rate}` · `frame [26 colours, slot order]` · `transparent {slot}` · `release` (hand lights back to the numpad) · `level {target, value 0–127, style}` for audio-reactive lights: the host (e.g. the ESP, which knows its own envelopes and output level) sends one small number per update and the numpad draws it locally. `target` is a slot, `pads`, `controls` or `all`; `style` is `meter` (bar up the pad grid), `pulse` (brightness) or `hue` (colour shift).
 
 ## Examples
 
