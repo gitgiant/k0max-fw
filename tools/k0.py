@@ -7,7 +7,7 @@
   tools/k0.py check        sends every command and checks every answer; leaves the numpad's
                            profiles and tables as they were (its lights end up released)
 
-Needs: pip install python-rtmidi. With --sim PROGRAM it talks to the stand-in numpad that
+Needs: pip install python-rtmidi (see README.md for the Python to use). With --sim PROGRAM it talks to the stand-in numpad that
 ./test.sh builds, and needs nothing.
 
 SPDX-License-Identifier: GPL-2.0-or-later

@@ -123,7 +123,7 @@ USB MIDI only. Optional later: battery ESP32-S3 as USB host + BLE MIDI bridge (o
 | M0 | Push-and-turn spike; EEPROM to ~8 KB (built Dec 19) | Turn while pressed sends CC 31 on hardware |
 | M1 | Slot table engine, tap/hold, default map, scale-locked layout, built-in scales (done Dec 19: plays the ESP synth in key on hardware) | Plays ESP synth in key; no added latency vs current build |
 | M2 | Remaining layouts, chord mode, actions, velocity options, profiles in EEPROM (built Dec 19, `./test.sh` passes; not yet on hardware) | All 5 layouts; profiles survive power cycle |
-| M3 | SysEx protocol: identify, state, config, lights, press rules (built Dec 19: `./test.sh` round-trips every command against a simulated numpad; not yet on hardware, where `tools/k0.py check` is the exit test) | Scripted host round-trips every command |
+| M3 | SysEx protocol: identify, state, config, lights, press rules (done Dec 19: `tools/k0.py check` passes all 51 checks on hardware, and `./test.sh` runs the same against a simulated numpad; host lights and press rules not yet looked at by eye) | Scripted host round-trips every command |
 | M4 | Web editor on Pages + WebUSB landing | Edit and save a profile from Chrome |
 | M5 | Local lights: scale colours, guide lights | Guide lights track played notes |
 | M6 | Combos, step sequencer, phrase looper, background light modes | Each usable from a profile; pads keep zero added latency |

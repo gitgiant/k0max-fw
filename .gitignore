@@ -2,6 +2,7 @@
 qmk_firmware/
 .toolchain/
 .venv/
+.venv-tools/
 # Build output
 *.bin
 *.hex

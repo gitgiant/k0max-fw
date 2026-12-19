@@ -60,10 +60,12 @@ its own, select what the keys select, run any action, colour every key, and send
 numpad to draw as a meter. `tools/k0.py` does all of that from a computer:
 
 ```sh
-pip install python-rtmidi
-tools/k0.py identify   # or: state, watch
-tools/k0.py check      # sends every command and checks every answer
+/usr/bin/python3 -m venv .venv-tools && .venv-tools/bin/pip install python-rtmidi   # once
+.venv-tools/bin/python tools/k0.py identify   # or: state, watch
+.venv-tools/bin/python tools/k0.py check      # sends every command and checks every answer
 ```
+
+(python-rtmidi has no build for Python 3.15 yet, which is what `.venv` uses; macOS's own Python 3.9 works.)
 
 Fn layer, added to Keychron's (its Bluetooth, 2.4 G, RGB and media keys are unchanged):
 
