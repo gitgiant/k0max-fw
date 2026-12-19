@@ -120,7 +120,9 @@ Run on the numpad with no host round trip.
 ]
 ```
 
-`effect`: `flash` `fade` `pulse` `blink` `solid` (solid holds while pressed). `slot` may be a slot name, `pads`, or `controls`.
+`effect`: `flash` `fade` `pulse` `blink` `solid` (solid holds while pressed). Spreading effects light other keys from the one pressed: `ripple` (ring expanding outward), `splash` (ripple that fades in colour), `cross` (row and column), `wide` (neighbours). They take `"radius"` (keys, default 3) and `"ms"` (travel time).
+
+Example: `{ "slot": "pads", "color": "#00A0FF", "effect": "ripple", "radius": 4, "ms": 400 }` `slot` may be a slot name, `pads`, or `controls`.
 
 ## Host lights (live, not stored)
 
