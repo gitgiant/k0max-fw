@@ -43,6 +43,7 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 - Guide lights: built-in chord hints (light good next notes), host can override with its own suggestions.
 - Numpad reports its state over SysEx; announces its hardware (keys, lights, knob) so a host can adapt.
 - Two-way: host can set key colours and switch modes; host lights sit over the numpad's own until released.
+- **Light API is fully open, not chord-specific.** Primitives over SysEx: set one key (RGB, brightness, effect: solid/blink/pulse/fade, rate), set a full frame of all 26 LEDs at once, per-key "transparent" to show the numpad's own layer beneath, clear/release. Chord hints, sequencer steps, deck status etc. are just host uses of these primitives.
 
 ## Profiles and storage
 - About 8 profiles (layout, scale, root, actions, knob, colours), switched by control action or SysEx.
