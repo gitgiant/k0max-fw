@@ -13,7 +13,6 @@ void k0_port_sysex(const uint8_t *message, uint16_t size) {
     for (int i = 0; i < size; i++) printf(i ? " %02x" : "%02x", message[i]);
     printf("\n");
 }
-uint8_t k0_port_mode(void) { return 0; }
 
 int main(void) {
     char     line[1024];

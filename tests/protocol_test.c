@@ -10,7 +10,6 @@
 
 static uint8_t  reply[256];
 static int      reply_size, replies;
-static uint8_t  mode;
 static uint32_t clock_;
 
 void k0_port_sysex(const uint8_t *message, uint16_t size) {
@@ -18,7 +17,6 @@ void k0_port_sysex(const uint8_t *message, uint16_t size) {
     reply_size = size;
     memcpy(reply, message, size);
 }
-uint8_t k0_port_mode(void) { return mode; }
 
 static void bytes(const uint8_t *data, int size) {
     for (int i = 0; i < size; i++) k0_sysex_byte(data[i], clock_);
@@ -138,7 +136,7 @@ int main(void) {
     // Identify: what the numpad is and how much it holds.
     start();
     send(CMD_IDENTIFY, -1);
-    got("identify", "f0 7d 01 01 01 00 04 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
+    got("identify", "f0 7d 01 01 01 00 05 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
     is("the profile size it reports", reply[12] << 7 | reply[13], sizeof(k0_profile_t));
     is("the storage size it reports", reply[14] << 7 | reply[15], K0_STORAGE_SIZE);
 
@@ -200,7 +198,8 @@ int main(void) {
     start();
     static const struct {
         uint8_t what, value, most;
-    } selects[] = {{SEL_PROFILE, 4, 7}, {SEL_LAYOUT, LAY_CHORD, 4}, {SEL_SCALE, SC_DORIAN, K0_SCALES + K0_CUSTOM_SCALES - 1}, {SEL_ROOT, 9, 11}, {SEL_OCTAVE, 3, 10}, {SEL_CHANNEL, 10, 16}};
+    } selects[] = {
+        {SEL_PROFILE, 4, 7}, {SEL_LAYOUT, LAY_CHORD, 4}, {SEL_SCALE, SC_DORIAN, K0_SCALES + K0_CUSTOM_SCALES - 1}, {SEL_ROOT, 9, 11}, {SEL_OCTAVE, 3, 10}, {SEL_CHANNEL, 10, 16}, {SEL_MODE, 1, 1}};
     for (int i = 0; i < K0_SELECTS; i++) {
         send(CMD_SELECT, selects[i].what, selects[i].value, -1);
         acked("select", CMD_SELECT, ST_OK);
@@ -208,7 +207,16 @@ int main(void) {
         acked("select past the end", CMD_SELECT, ST_VALUE);
     }
     send(CMD_STATE, -1);
-    got("all selected", "f0 7d 01 02 04 03 04 09 03 0a 00 00 f7");
+    got("all selected", "f0 7d 01 02 04 03 04 09 03 0a 00 01 f7");
+    send(CMD_PRESS, S_P1, 1, -1);
+    acked("press: not as a number pad", CMD_PRESS, ST_VALUE);
+    send(CMD_SELECT, SEL_MODE, 0, -1);
+    acked("select: back to the controller", CMD_SELECT, ST_OK);
+    is("the controller again", mode, 0);
+    send(CMD_SELECT, SEL_MODE, K0_SEL_UP, -1);
+    is("next: the other mode", mode, 1);
+    send(CMD_SELECT, SEL_MODE, K0_SEL_DOWN, -1);
+    is("and back", mode, 0);
     send(CMD_SELECT, SEL_ROOT, K0_SEL_UP, -1);
     send(CMD_SELECT, SEL_OCTAVE, K0_SEL_DOWN, -1);
     send(CMD_SELECT, SEL_PROFILE, K0_SEL_DOWN, -1);
@@ -217,6 +225,7 @@ int main(void) {
     got("up and down", "f0 7d 01 02 03 03 00 01 04 01 00 00 f7");
     send(CMD_SELECT, SEL_CHANNEL, 0, -1);
     acked("there is no channel 0", CMD_SELECT, ST_VALUE);
+
     send(CMD_SELECT, K0_SELECTS, 0, -1);
     acked("nothing else to select", CMD_SELECT, ST_VALUE);
     send(CMD_SELECT, SEL_ROOT, -1);
@@ -226,6 +235,28 @@ int main(void) {
     send(CMD_SELECT, SEL_PROFILE, 0, -1);
     sent("a profile selected by the host stops held notes", "off 1 49;off 1 53;off 1 56;");
     k0_key(S_P1, false, 10);
+
+    // Press: the host plays a key.
+    start();
+    send(CMD_PRESS, S_P1, 1, -1);
+    acked("press", CMD_PRESS, ST_OK);
+    sent("press: the pad's note", "on 1 60 127;");
+    send(CMD_PRESS, S_P1, 0, -1);
+    sent("release: its end", "off 1 60;");
+    send(CMD_PRESS, S_FN, 1, -1);
+    acked("press: a key of the keymap does nothing", CMD_PRESS, ST_OK);
+    sent("nothing", "");
+    send(CMD_PRESS, K0_KEYS, 1, -1);
+    acked("press: no such key", CMD_PRESS, ST_VALUE);
+    send(CMD_PRESS, S_P1, 2, -1);
+    acked("press: down or up", CMD_PRESS, ST_VALUE);
+    send(CMD_PRESS, S_P1, -1);
+    acked("press: length", CMD_PRESS, ST_LENGTH);
+    send(CMD_PRESS, S_P1, 1, -1);
+    send(CMD_SELECT, SEL_MODE, 1, -1);
+    sent("to the number pad: what sounds stops", "on 1 60 127;off 1 60;numpad;");
+    send(CMD_PRESS, S_P1, 0, -1);
+    acked("release there is taken", CMD_PRESS, ST_OK);
 
     // Action: any action, run as a short press.
     start();

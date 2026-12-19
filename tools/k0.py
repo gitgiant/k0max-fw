@@ -21,10 +21,10 @@ ID, PROTOCOL = 0x7D, 1
 IDENTIFY, STATE, PUSH = 0x01, 0x02, 0x03
 LOAD, READ, WRITE, COMMIT, SAVE, FACTORY, TABLES, SCALE, CHORD = 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x18, 0x19, 0x1A
 LIGHT_KEY, LIGHT_FRAME, LIGHT_TRANSPARENT, LIGHT_RELEASE, LIGHT_LEVEL, LIGHTS, RULE = 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26
-SELECT, ACTION, ACK = 0x30, 0x31, 0x7F
+SELECT, ACTION, PRESS, ACK = 0x30, 0x31, 0x32, 0x7F
 OK, UNKNOWN, LENGTH, VALUE, CHECKSUM, WRONG_PROTOCOL = range(6)
 LIVE, PADS, CONTROLS, ALL, DOWN, UP = 0x7F, 0x7D, 0x7E, 0x7F, 0x7E, 0x7F
-SEL_PROFILE, SEL_LAYOUT, SEL_SCALE, SEL_ROOT, SEL_OCTAVE, SEL_CHANNEL = range(6)
+SEL_PROFILE, SEL_LAYOUT, SEL_SCALE, SEL_ROOT, SEL_OCTAVE, SEL_CHANNEL, SEL_MODE = range(7)
 LEDS = 26
 STATE_NAMES = ("profile", "layout", "scale", "root", "octave", "channel", "latch", "mode")
 
@@ -234,6 +234,13 @@ def check(k0):
     k0.ask(ACTION, *pack([8, 0, 0x81, 0]))  # channel down
     want("action", k0.state()["channel"], 8)
     want("action: not one", k0.status(ACTION, *pack([0x60, 0, 0, 0])), VALUE)
+    for value in (1, 0):
+        k0.ask(SELECT, SEL_MODE, value)
+        want("select mode", k0.state()["mode"], value)
+    k0.ask(SELECT, SEL_MODE, before["mode"])
+    want("press: a key of the keymap (Fn) does nothing", k0.status(PRESS, 23, 1), OK)
+    k0.ask(PRESS, 23, 0)
+    want("press: no such key", k0.status(PRESS, 27, 1), VALUE)
 
     # Profiles: live, then a place in storage.
     changed = bytearray(live)

@@ -64,7 +64,11 @@ page when the numpad is plugged in. Connect, and allow MIDI devices when the bro
 - The profile on screen is the one the numpad plays, and each follows the other: a change in the
   editor is played at once, and a change made on the keys (scale, root, another profile) shows in
   the editor. Nothing is stored until Save.
-- The key chosen in the editor glows on the numpad (its lighting must be on).
+- The key chosen in the editor glows on the numpad (its lighting must be on). A click on a key that
+  plays notes also presses it on the numpad for as long as the mouse is down, so whatever listens
+  to the numpad plays them.
+- A button beside the state switches between controller and number pad (on the keys: hold `.` to
+  go to the number pad, Fn + `-` to switch either way).
 - "Profile as JSON" shows the profile in the form of [docs/CONFIG_SPEC.md](docs/CONFIG_SPEC.md),
   takes one pasted or from a file, and downloads one profile or all 8.
 - With no numpad it still edits and writes files.

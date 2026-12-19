@@ -109,6 +109,10 @@ void k0_port_sysex(const uint8_t *message, uint16_t size) {
     midi_send_array(&midi_device, size, (uint8_t *)message);
 }
 
+void k0_port_controller(void) {
+    layer_off(NUM);
+}
+
 uint8_t k0_port_mode(void) {
     return layer_state_is(NUM);
 }

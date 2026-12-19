@@ -20,11 +20,11 @@ export const CMD = {
   IDENTIFY: 0x01, STATE: 0x02, PUSH: 0x03,
   LOAD: 0x10, READ: 0x11, WRITE: 0x12, COMMIT: 0x13, SAVE: 0x14, FACTORY: 0x15, TABLES: 0x18, SCALE: 0x19, CHORD: 0x1a,
   LIGHT_KEY: 0x20, LIGHT_FRAME: 0x21, LIGHT_TRANSPARENT: 0x22, LIGHT_RELEASE: 0x23, LIGHT_LEVEL: 0x24, LIGHTS: 0x25, RULE: 0x26,
-  SELECT: 0x30, ACTION: 0x31, ACK: 0x7f,
+  SELECT: 0x30, ACTION: 0x31, PRESS: 0x32, ACK: 0x7f,
 };
 export const STATUS = ['done', 'unknown command', 'wrong length', 'value out of range', 'wrong checksum', 'wrong protocol version'];
 export const LIVE = 0x7f;
-export const SELECT = { PROFILE: 0, LAYOUT: 1, SCALE: 2, ROOT: 3, OCTAVE: 4, CHANNEL: 5 };
+export const SELECT = { PROFILE: 0, LAYOUT: 1, SCALE: 2, ROOT: 3, OCTAVE: 4, CHANNEL: 5, MODE: 6 };
 export const TARGET = { PADS: 0x7d, CONTROLS: 0x7e, ALL: 0x7f };
 
 // Slots, in the numpad's order. PAD_SLOTS: the 15 same-size keys, pad 0 bottom-left.
@@ -227,6 +227,11 @@ export class K0 {
 
   select(what, value) {
     return this.ask(CMD.SELECT, what, value);
+  }
+
+  // A key goes down or up as under a finger (firmware 0.5 on).
+  press(slot, down) {
+    return this.ask(CMD.PRESS, slot, down ? 1 : 0);
   }
 
   // Colours here are 0 to 255, as in a profile.

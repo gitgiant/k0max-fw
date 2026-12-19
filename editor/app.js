@@ -269,6 +269,25 @@ function onState(state) {
   renderHeader();
 }
 
+// A click on a key that plays notes presses it on the numpad, which sends them as from a finger.
+function sound(slot) {
+  const type = cur().profile.slots[slot].tap.type;
+  if (!S.k0 || S.state?.numpad || S.sounding != null || ![ACT.PAD, ACT.NOTE, ACT.CHORD].includes(type)) return;
+  S.sounding = slot;
+  S.k0.press(slot, true).catch(() => {}); // older firmware: silence
+}
+
+function unsound() {
+  if (S.sounding == null) return;
+  S.k0?.press(S.sounding, false).catch(() => {});
+  S.sounding = null;
+}
+for (const event of ['pointerup', 'pointercancel', 'blur']) addEventListener(event, unsound);
+
+function needs05(e) {
+  say(e.status === 3 ? 'Switching from here needs firmware 0.5 on the numpad; until then, Fn + minus on its keys.' : e.message, 'bad');
+}
+
 function pick(what) {
   S.selected = what;
   render();
@@ -366,7 +385,9 @@ function renderHeader() {
   $('state').replaceChildren(...(S.k0 && s
     ? [h('span', { class: 'dot on' }), h('b', {}, `Firmware ${S.info.firmware}`),
       ` · playing profile ${s.profile + 1}: ${NOTES[s.root]} ${scaleLabel(s.scale)}, octave ${s.octave}, channel ${s.channel}`,
-      s.latch ? ' · latch on' : '', s.numpad ? ' · as a number pad' : '']
+      s.latch ? ' · latch on' : '', s.numpad ? ' · as a number pad ' : ' ',
+      h('button', { id: 'mode', title: 'On the numpad: Fn + minus', onclick: () => S.k0.select(k.SELECT.MODE, s.numpad ? 0 : 1).then(() => S.k0.state()).then(onState, needs05) },
+        s.numpad ? 'Back to the controller' : 'Use as a number pad')]
     : [h('span', { class: 'dot' }), `Not connected. Profiles can be edited and kept as files; connect to play and save “${p.name}” on the numpad.`]));
 }
 
@@ -439,10 +460,11 @@ function renderBoard() {
       style: `grid-area: ${row} / ${col} / span ${tall} / span ${wide}`, 'aria-pressed': chosen,
       title: `${LEGENDS[i]}: ${does || 'nothing'}${held ? `, hold: ${held}` : ''}`,
       onclick: () => pick(i === 0 ? 'knob' : i),
+      onpointerdown: (e) => e.button === 0 && sound(i),
     }, h('span', { class: 'legend' }, LEGENDS[i]), h('span', { class: 'does' }, i === 0 ? knobLabel(p) : does || '–'), held && h('span', { class: 'held' }, `hold: ${held}`));
   });
   $('board').replaceChildren(h('div', { class: 'case' }, keys),
-    h('p', { class: 'hint' }, 'Choose a key to set what it does. A pad shows the note it plays in this layout, scale and octave; the root is tinted.'));
+    h('p', { class: 'hint' }, 'Choose a key to set what it does; with the numpad connected, a key that plays notes sounds while the mouse is down. A pad shows the note it plays in this layout, scale and octave; the root is tinted.'));
 }
 
 function knobLabel(p) {

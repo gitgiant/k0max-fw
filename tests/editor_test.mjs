@@ -91,6 +91,14 @@ is('a change of profile is reported', reports, [4]);
 await k0.push(false);
 await k0.select(k.SELECT.PROFILE, 0);
 
+// The mode, and a key pressed from here.
+await k0.select(k.SELECT.MODE, 1);
+is('to the number pad', (await k0.state()).numpad, true);
+is('no press there', await k0.press(k.SLOTS.indexOf('p1'), true).catch((e) => e.status), 3);
+await k0.select(k.SELECT.MODE, 0);
+is('and back to the controller', (await k0.state()).numpad, false);
+is('a press and a release', [await k0.press(k.SLOTS.indexOf('p1'), true), await k0.press(k.SLOTS.indexOf('p1'), false)], [[], []]);
+
 // Custom scales and chords.
 await k0.setScale(7, k.maskOf([0, 2, 3, 7, 8]));
 await k0.setChord(6, [0, 3, 7, 10]);

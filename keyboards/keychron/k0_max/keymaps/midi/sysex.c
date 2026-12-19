@@ -288,9 +288,19 @@ static uint8_t run(uint8_t command, const uint8_t *d, uint16_t n, uint32_t now, 
         }
 
         case CMD_SELECT: {
-            static const uint8_t actions[K0_SELECTS] = {ACT_PROFILE, ACT_LAYOUT, ACT_SCALE, ACT_ROOT, ACT_OCTAVE, ACT_CHANNEL};
-            static const uint8_t most[K0_SELECTS]    = {K0_PROFILES - 1, K0_LAYOUTS - 1, K0_SCALES + K0_CUSTOM_SCALES - 1, 11, 10, 16};
+            static const uint8_t actions[SEL_MODE] = {ACT_PROFILE, ACT_LAYOUT, ACT_SCALE, ACT_ROOT, ACT_OCTAVE, ACT_CHANNEL};
+            static const uint8_t most[SEL_MODE]    = {K0_PROFILES - 1, K0_LAYOUTS - 1, K0_SCALES + K0_CUSTOM_SCALES - 1, 11, 10, 16};
             if (n != 2) return ST_LENGTH;
+            if (d[0] == SEL_MODE) {
+                // 0 controller, 1 number pad; next and previous both switch.
+                if (d[1] > 1 && d[1] < K0_SEL_DOWN) return ST_VALUE;
+                if (d[1] > 1 ? !k0_port_mode() : d[1]) {
+                    k0_run((k0_action_t){ACT_NUMPAD});
+                } else {
+                    k0_port_controller();
+                }
+                return ST_OK;
+            }
             if (d[0] >= K0_SELECTS || (d[1] < K0_SEL_DOWN && (d[1] > most[d[0]] || (d[0] == SEL_CHANNEL && d[1] < 1)))) return ST_VALUE;
             k0_run((k0_action_t){actions[d[0]], 0, wire_value(d[1]), 0});
             return ST_OK;
@@ -304,6 +314,13 @@ static uint8_t run(uint8_t command, const uint8_t *d, uint16_t n, uint32_t now, 
             k0_run(action);
             return ST_OK;
         }
+
+        case CMD_PRESS:
+            // The number pad's keys are not the engine's, so nothing goes down there; up always may.
+            if (n != 2) return ST_LENGTH;
+            if (d[0] >= K0_KEYS || d[1] > 1 || (d[1] && k0_port_mode())) return ST_VALUE;
+            if (k0_key(d[0], d[1], now)) k0_lights_key(d[0], d[1], now);
+            return ST_OK;
     }
     return ST_UNKNOWN;
 }

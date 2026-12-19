@@ -13,7 +13,13 @@ static int  failed, checks;
 void k0_port_note_on(uint8_t c, uint8_t n, uint8_t v) { sprintf(log_ + strlen(log_), "on %d %d %d;", c, n, v); }
 void k0_port_note_off(uint8_t c, uint8_t n) { sprintf(log_ + strlen(log_), "off %d %d;", c, n); }
 void k0_port_cc(uint8_t c, uint8_t n, uint8_t v) { sprintf(log_ + strlen(log_), "cc %d %d %d;", c, n, v); }
-void k0_port_numpad(void) { strcat(log_, "numpad;"); }
+static uint8_t mode; // 0: controller, 1: number pad
+void k0_port_numpad(void) {
+    strcat(log_, "numpad;");
+    mode = 1;
+}
+void    k0_port_controller(void) { mode = 0; }
+uint8_t k0_port_mode(void) { return mode; }
 void k0_port_program(uint8_t c, uint8_t n) { sprintf(log_ + strlen(log_), "program %d %d;", c, n); }
 void k0_port_transport(uint8_t what) { sprintf(log_ + strlen(log_), "transport %d;", what); }
 

@@ -52,8 +52,9 @@ F0 7D <protocol> <command> <payload…> F7
 | `24` | Light level | target, value 0 to 127, style | Style 0 off, 1 meter (a bar up the rows of pads), 2 pulse (brightness), 3 hue (blue to red). Draws with the colour set on the key, white where none is |
 | `25` | Lights | none | `25` 26 colours, then 4 bytes whose bits (LED 0 lowest, 7 a byte) are set where the host layer or a press rule is drawing |
 | `26` | Rule | rule 0 to 7, packed rule (8 bytes) | ACK. Sets a press rule of the live profile |
-| `30` | Select | what, value | ACK. What: 0 profile, 1 layout, 2 scale, 3 root, 4 octave + 1, 5 channel. Value: the number, or `7F` next, `7E` previous |
+| `30` | Select | what, value | ACK. What: 0 profile, 1 layout, 2 scale, 3 root, 4 octave + 1, 5 channel, 6 mode (0 controller, 1 number pad; firmware 0.5 on). Value: the number, or `7F` next, `7E` previous |
 | `31` | Action | packed action (4 bytes) | ACK. Runs any action as a short press |
+| `32` | Press | slot, 1 down or 0 up | ACK. The key goes down or up as under a finger: its notes go out, its press rules light. The host must send the up. Refused (value) for a down while a number pad. Firmware 0.5 on |
 
 The buffer holds one profile. To read a profile: Load, then Read it in chunks. To change one: Write all of it in chunks, then Commit with its checksum: start at `5A`, then for each byte `sum = (sum * 31 + byte) & FF`. A profile that fails the numpad's checks (a channel of 0, an unknown action) is refused whole. Commit to `7F` and Select change what plays but store nothing; Save, and Commit to a place, write to the numpad's storage.
 
