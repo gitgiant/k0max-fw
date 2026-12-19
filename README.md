@@ -58,8 +58,7 @@ only while a key is down.
 ## Editor
 
 A web page that sets what every key and the knob do, the press rules and the custom scales and
-chords, for each of the 8 profiles: <https://gitgiant.github.io/k0max-fw/> (once GitHub Pages is
-on for this repo), in Chrome or Edge on a computer, with the numpad on its cable. Chrome offers the
+chords, for each of the 8 profiles: <https://gitgiant.github.io/k0max-fw/>, in Chrome or Edge on a computer, with the numpad on its cable. Chrome offers the
 page when the numpad is plugged in. Connect, and allow MIDI devices when the browser asks.
 
 - The profile on screen is the one the numpad plays, and each follows the other: a change in the
