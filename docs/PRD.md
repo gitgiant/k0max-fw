@@ -78,11 +78,11 @@ Fixed per profile, default 127. Options: accent (hold key → set velocity), hum
 
 ## Profiles and storage
 
-~8 profiles: slot map, layout, scale, root, octave, channel, velocity mode, knob config, colours, press rules. Switch via action or SysEx. Budget ~150 B/profile plus custom scale/chord tables inside ~8 KB. As built in M2: 284 B a profile, stored unpacked (2.3 KB of a 2.5 KB block for all 8); custom scale/chord tables are not stored yet (M3).
+~8 profiles: slot map, layout, scale, root, octave, channel, velocity mode, knob config, colours, press rules. Switch via action or SysEx. Budget ~150 B/profile plus custom scale/chord tables inside ~8 KB. As built in M3: 348 B a profile (8 press rules included), stored unpacked, plus 58 B for 8 custom scales and 8 custom chords shared by all profiles: 2.8 KB of a 4 KB block. Colours are not in the profile yet (M5).
 
 ## SysEx protocol (v1)
 
-`F0 7D <ver> <cmd> <payload…> F7` — 0x7D (non-commercial ID), protocol version byte so editor and firmware detect mismatch. 7-bit packing for binary payloads.
+`F0 7D <ver> <cmd> <payload…> F7` — 0x7D (non-commercial ID), protocol version byte so editor and firmware detect mismatch. 7-bit packing for binary payloads. Every message as built: [PROTOCOL.md](PROTOCOL.md).
 
 | Cmd group | Purpose |
 |---|---|
@@ -123,7 +123,7 @@ USB MIDI only. Optional later: battery ESP32-S3 as USB host + BLE MIDI bridge (o
 | M0 | Push-and-turn spike; EEPROM to ~8 KB (built Dec 19) | Turn while pressed sends CC 31 on hardware |
 | M1 | Slot table engine, tap/hold, default map, scale-locked layout, built-in scales (done Dec 19: plays the ESP synth in key on hardware) | Plays ESP synth in key; no added latency vs current build |
 | M2 | Remaining layouts, chord mode, actions, velocity options, profiles in EEPROM (built Dec 19, `./test.sh` passes; not yet on hardware) | All 5 layouts; profiles survive power cycle |
-| M3 | SysEx protocol: identify, state, config, lights, press rules | Scripted host round-trips every command |
+| M3 | SysEx protocol: identify, state, config, lights, press rules (built Dec 19: `./test.sh` round-trips every command against a simulated numpad; not yet on hardware, where `tools/k0.py check` is the exit test) | Scripted host round-trips every command |
 | M4 | Web editor on Pages + WebUSB landing | Edit and save a profile from Chrome |
 | M5 | Local lights: scale colours, guide lights | Guide lights track played notes |
 | M6 | Combos, step sequencer, phrase looper, background light modes | Each usable from a profile; pads keep zero added latency |

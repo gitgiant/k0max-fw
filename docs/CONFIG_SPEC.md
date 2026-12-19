@@ -63,7 +63,7 @@ Explicit `slots` entries override whatever the layout put on that key.
 
 `major minor harmonic_minor melodic_minor dorian phrygian lydian mixolydian locrian major_pentatonic minor_pentatonic blues whole_tone hirajoshi in kumoi phrygian_dominant double_harmonic bhairav hungarian_minor chromatic`
 
-Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), then `"scale": "myscale"`.
+Custom: `"custom_scales": { "myscale": [0,2,3,7,8] }` (semitones above root), then `"scale": "myscale"`. The numpad holds 8 custom scales and 8 custom chords (up to 5 notes), shared by all profiles.
 
 ## Chords
 

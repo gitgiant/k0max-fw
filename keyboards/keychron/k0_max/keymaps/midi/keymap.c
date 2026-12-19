@@ -11,6 +11,8 @@
 #include QMK_KEYBOARD_H
 #include "keychron_common.h"
 #include "engine.h"
+#include "lights.h"
+#include "sysex.h"
 
 extern MidiDevice midi_device;
 
@@ -103,6 +105,20 @@ void k0_port_transport(uint8_t what) {
     if (what == TR_CONTINUE) midi_send_continue(&midi_device);
 }
 
+void k0_port_sysex(const uint8_t *message, uint16_t size) {
+    midi_send_array(&midi_device, size, (uint8_t *)message);
+}
+
+uint8_t k0_port_mode(void) {
+    return layer_state_is(NUM);
+}
+
+// QMK hands over an incoming SysEx message three bytes at a time.
+static void sysex_in(MidiDevice *device, uint16_t start, uint8_t length, uint8_t *data) {
+    uint32_t now = timer_read32();
+    for (uint8_t i = 0; i < length && i < 3; i++) k0_sysex_byte(data[i], now);
+}
+
 // Profiles live in the keymap's own block of the settings storage (EECONFIG_USER_DATA_SIZE).
 _Static_assert(K0_STORAGE_SIZE <= EECONFIG_USER_DATA_SIZE, "profiles do not fit their storage");
 
@@ -130,10 +146,25 @@ void eeconfig_init_user_datablock(void) {
 
 void keyboard_post_init_user(void) {
     k0_init();
+    k0_lights_reset();
+    k0_sysex_init();
+    midi_register_sysex_callback(&midi_device, sysex_in);
 }
 
 void housekeeping_task_user(void) {
     k0_tick(timer_read32());
+    k0_sysex_tick();
+}
+
+// The host's lights and the press rules, over whatever the numpad's own lighting drew. They
+// follow its brightness setting, and so its power limit.
+bool rgb_matrix_indicators_user(void) {
+    uint8_t rgb[3], val = rgb_matrix_get_val();
+    if (!k0_lights_begin(timer_read32())) return true;
+    for (uint8_t i = 0; i < K0_LEDS; i++) {
+        if (k0_lights_led(i, rgb)) rgb_matrix_set_color(i, rgb[0] * val / 255, rgb[1] * val / 255, rgb[2] * val / 255);
+    }
+    return true;
 }
 
 // Leaving the controller by any route (Fn + minus too) stops what is sounding.
@@ -147,7 +178,9 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
         uint8_t slot = slot_at[record->event.key.row][record->event.key.col];
         // A press is the engine's while the controller layer is on top; a release is the
         // engine's whenever it took the press, whatever the layers are by then.
-        if (record->event.pressed ? get_highest_layer(layer_state) == MIDI && k0_key(slot, true, timer_read32()) : k0_key(slot, false, timer_read32())) {
+        uint32_t now = timer_read32();
+        if (record->event.pressed ? get_highest_layer(layer_state) == MIDI && k0_key(slot, true, now) : k0_key(slot, false, now)) {
+            k0_lights_key(slot, record->event.pressed, now); // after the notes are out
             return false;
         }
     }

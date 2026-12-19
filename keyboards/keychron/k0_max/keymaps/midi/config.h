@@ -30,5 +30,6 @@
 #define BOOTMAGIC_LITE_ROW 5
 #define BOOTMAGIC_LITE_COLUMN 0
 
-// Room for the 8 profiles (engine.h, K0_STORAGE_SIZE) and the tables to come.
-#define EECONFIG_USER_DATA_SIZE 2560
+// Room for the 8 profiles and the custom scales and chords (engine.h, K0_STORAGE_SIZE), and some
+// to grow into.
+#define EECONFIG_USER_DATA_SIZE 4096

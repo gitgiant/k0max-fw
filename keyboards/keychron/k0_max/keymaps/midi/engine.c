@@ -84,10 +84,11 @@ static struct {
 } latched[K0_LATCHED];
 static uint8_t  latched_count;
 static uint32_t noise = 1;
+static k0_tables_t tables;
 
 #define ACT(...) ((k0_action_t){__VA_ARGS__})
 
-_Static_assert(sizeof(k0_profile_t) == K0_NAME + 12 + K0_PADS + 1 + 8 * K0_KEYS + 11 * K0_KNOBS, "k0_profile_t has padding");
+_Static_assert(sizeof(k0_profile_t) == K0_NAME + 12 + K0_PADS + 1 + 8 * K0_KEYS + 11 * K0_KNOBS + 8 * K0_RULES, "k0_profile_t has padding");
 
 k0_profile_t *k0_profile(void) {
     return &profile;
@@ -133,6 +134,8 @@ void k0_factory(uint8_t index, k0_profile_t *p) {
     p->knob[KNOB_TURN]      = (k0_knob_t){KNOB_ABSOLUTE, 30, 2};
     p->knob[KNOB_PUSH_TURN] = (k0_knob_t){KNOB_ABSOLUTE, 31, 2};
 
+    p->rules[0] = (k0_rule_t){K0_T_PADS, FX_FADE, 255, 255, 255, 25}; // a pad lights as it is hit
+
     if (p->layout == LAY_CHORD) p->octave = 3;
     if (p->layout == LAY_DRUM) {
         p->drum_channel = 10;
@@ -145,42 +148,130 @@ void k0_factory(uint8_t index, k0_profile_t *p) {
 
 #define MAGIC0 'K'
 #define MAGIC1 '0'
-#define FORMAT 1
+#define FORMAT K0_PROFILE_FORMAT
 #define VALID 0xA5
 #define RECORD (sizeof(k0_profile_t) + 2)
+#define TABLES_AT (4 + K0_PROFILES * RECORD)
 
-static uint8_t checksum(const k0_profile_t *p) {
+static uint8_t sum_of(const void *data, uint16_t size) {
     uint8_t sum = 0x5A;
-    for (const uint8_t *b = (const uint8_t *)p; b < (const uint8_t *)(p + 1); b++) sum = (uint8_t)(sum * 31 + *b);
+    for (const uint8_t *b = data; b < (const uint8_t *)data + size; b++) sum = (uint8_t)(sum * 31 + *b);
     return sum;
 }
 
-// A stored profile is used only if nothing in it can lead the engine astray.
-static bool sane(const k0_profile_t *p) {
+uint8_t k0_checksum(const k0_profile_t *p) {
+    return sum_of(p, sizeof *p);
+}
+
+// A profile is used only if nothing in it can lead the engine astray.
+bool k0_profile_ok(const k0_profile_t *p) {
     if (p->channel < 1 || p->channel > 16 || p->root > 11 || p->octave < -1 || p->octave > 9) return false;
-    if (p->scale >= K0_SCALES || p->layout >= K0_LAYOUTS || p->chord >= K0_CHORDS || p->drum_channel > 16) return false;
+    if (p->scale >= K0_SCALES + K0_CUSTOM_SCALES || p->layout >= K0_LAYOUTS || p->chord >= K0_CHORDS + K0_CUSTOM_CHORDS || p->drum_channel > 16) return false;
     if (p->velocity < 1 || p->velocity > 127 || p->accent < 1 || p->accent > 127) return false;
     for (uint8_t i = 0; i < K0_KEYS; i++) {
         if (p->slots[i].tap.type >= K0_ACTION_TYPES || p->slots[i].hold.type >= K0_ACTION_TYPES) return false;
     }
-    return p->knob[0].mode <= KNOB_ACTIONS && p->knob[1].mode <= KNOB_ACTIONS;
+    for (uint8_t i = 0; i < K0_KNOBS; i++) {
+        if (p->knob[i].mode > KNOB_ACTIONS || p->knob[i].up.type >= K0_ACTION_TYPES || p->knob[i].down.type >= K0_ACTION_TYPES) return false;
+    }
+    for (uint8_t i = 0; i < K0_RULES; i++) {
+        if (p->rules[i].effect >= K0_EFFECTS || (p->rules[i].target >= K0_KEYS && p->rules[i].target < K0_T_PADS)) return false;
+    }
+    return true;
+}
+
+bool k0_stored(uint8_t index, k0_profile_t *p) {
+    uint8_t mark, sum;
+    index %= K0_PROFILES;
+    k0_port_read(4 + index * RECORD, &mark, 1);
+    k0_port_read(4 + index * RECORD + 1, p, sizeof *p);
+    k0_port_read(4 + index * RECORD + 1 + sizeof *p, &sum, 1);
+    if (mark == VALID && sum == k0_checksum(p) && k0_profile_ok(p)) return true;
+    k0_factory(index, p);
+    return false;
+}
+
+static void write_profile(uint8_t index, const k0_profile_t *p) {
+    uint8_t mark = VALID, sum = k0_checksum(p);
+    k0_port_write(4 + index * RECORD, &mark, 1);
+    k0_port_write(4 + index * RECORD + 1, p, sizeof *p);
+    k0_port_write(4 + index * RECORD + 1 + sizeof *p, &sum, 1);
 }
 
 static void load(uint8_t index) {
-    uint8_t mark, sum;
-    k0_port_read(4 + index * RECORD, &mark, 1);
-    k0_port_read(4 + index * RECORD + 1, &profile, sizeof profile);
-    k0_port_read(4 + index * RECORD + 1 + sizeof profile, &sum, 1);
-    if (mark != VALID || sum != checksum(&profile) || !sane(&profile)) k0_factory(index, &profile);
+    k0_stored(index, &profile);
     profile_index = index;
     knob_value[KNOB_TURN] = knob_value[KNOB_PUSH_TURN] = 64;
 }
 
 void k0_save(void) {
-    uint8_t mark = VALID, sum = checksum(&profile);
-    k0_port_write(4 + profile_index * RECORD, &mark, 1);
-    k0_port_write(4 + profile_index * RECORD + 1, &profile, sizeof profile);
-    k0_port_write(4 + profile_index * RECORD + 1 + sizeof profile, &sum, 1);
+    write_profile(profile_index, &profile);
+}
+
+bool k0_set_live(const k0_profile_t *p) {
+    if (!k0_profile_ok(p)) return false;
+    k0_release_all();
+    profile = *p;
+    return true;
+}
+
+bool k0_store(uint8_t index, const k0_profile_t *p) {
+    if (index >= K0_PROFILES || !k0_profile_ok(p)) return false;
+    write_profile(index, p);
+    if (index == profile_index) k0_set_live(p);
+    return true;
+}
+
+void k0_forget(uint8_t index) {
+    uint8_t none = 0;
+    if (index >= K0_PROFILES) return;
+    k0_port_write(4 + index * RECORD, &none, 1);
+    if (index == profile_index) {
+        k0_release_all();
+        load(index);
+    }
+}
+
+static void no_tables(void) {
+    memset(tables.scales, 0, sizeof tables.scales);
+    memset(tables.chords, 0xFF, sizeof tables.chords);
+}
+
+static void load_tables(void) {
+    uint8_t mark, sum;
+    k0_port_read(TABLES_AT, &mark, 1);
+    k0_port_read(TABLES_AT + 1, &tables, sizeof tables);
+    k0_port_read(TABLES_AT + 1 + sizeof tables, &sum, 1);
+    if (mark != VALID || sum != sum_of(&tables, sizeof tables)) no_tables();
+}
+
+void k0_save_tables(void) {
+    uint8_t mark = VALID, sum = sum_of(&tables, sizeof tables);
+    k0_port_write(TABLES_AT, &mark, 1);
+    k0_port_write(TABLES_AT + 1, &tables, sizeof tables);
+    k0_port_write(TABLES_AT + 1 + sizeof tables, &sum, 1);
+}
+
+const k0_tables_t *k0_tables(void) {
+    return &tables;
+}
+
+bool k0_set_scale(uint8_t n, uint16_t mask) {
+    if (n >= K0_CUSTOM_SCALES || mask > 0x0FFF) return false;
+    if (mask) mask |= 1;
+    tables.scales[n][0] = mask & 0xFF;
+    tables.scales[n][1] = mask >> 8;
+    return true;
+}
+
+bool k0_set_chord(uint8_t n, const uint8_t *semitones, uint8_t count) {
+    if (n >= K0_CUSTOM_CHORDS || count > K0_MAX_NOTES) return false;
+    for (uint8_t i = 0; i < count; i++) {
+        if (semitones[i] > 127) return false;
+    }
+    memset(tables.chords[n], 0xFF, K0_MAX_NOTES);
+    memcpy(tables.chords[n], semitones, count);
+    return true;
 }
 
 void k0_init(void) {
@@ -194,9 +285,11 @@ void k0_init(void) {
         k0_port_storage_new();
         uint8_t none = 0;
         for (uint8_t i = 0; i < K0_PROFILES; i++) k0_port_write(4 + i * RECORD, &none, 1);
+        k0_port_write(TABLES_AT, &none, 1);
         header[0] = MAGIC0, header[1] = MAGIC1, header[2] = FORMAT, header[3] = 0;
         k0_port_write(0, header, 4);
     }
+    load_tables();
     load(header[3]);
 }
 
@@ -207,11 +300,23 @@ void k0_select_profile(uint8_t index) {
     k0_port_write(3, &index, 1);
 }
 
+bool k0_latch(void) {
+    return latch;
+}
+
 // ---- notes ----
 
+// A scale's mask; 0 for a custom scale that is not set.
+static uint16_t scale_mask(uint8_t scale) {
+    if (scale < K0_SCALES) return k0_scale_masks[scale];
+    if (scale < K0_SCALES + K0_CUSTOM_SCALES) return (tables.scales[scale - K0_SCALES][0] | tables.scales[scale - K0_SCALES][1] << 8) & 0x0FFF;
+    return 0;
+}
+
 static uint8_t scale_steps(uint8_t *steps) {
-    uint16_t mask = k0_scale_masks[profile.scale < K0_SCALES ? profile.scale : SC_CHROMATIC];
+    uint16_t mask = scale_mask(profile.scale);
     uint8_t  n    = 0;
+    if (!mask) mask = k0_scale_masks[SC_CHROMATIC];
     for (uint8_t i = 0; i < 12; i++) {
         if (mask & B(i)) steps[n++] = i;
     }
@@ -233,14 +338,27 @@ static uint8_t add_note(uint8_t *notes, uint8_t count, int16_t note) {
     return count;
 }
 
-// A chord's notes: diatonic ones on scale degree at, fixed ones on root note at.
+// A chord's notes: diatonic ones on scale degree at, fixed and custom ones on root note at.
+// A custom chord that is not set plays as a triad.
 static uint8_t chord_notes(uint8_t chord, uint8_t at, uint8_t *notes) {
-    uint8_t count = 0;
-    if (chord >= K0_CHORDS) chord = CH_TRIAD;
-    for (uint8_t i = 0; i < K0_MAX_NOTES && chord_steps[chord][i] != 0xFF; i++) {
-        count = add_note(notes, count, chord < CH_MAJOR ? degree_note(at + chord_steps[chord][i]) : at + chord_steps[chord][i]);
+    uint8_t        count = 0;
+    const uint8_t *steps = chord_steps[CH_TRIAD];
+    if (chord < K0_CHORDS) {
+        steps = chord_steps[chord];
+    } else if (chord < K0_CHORDS + K0_CUSTOM_CHORDS && tables.chords[chord - K0_CHORDS][0] != 0xFF) {
+        steps = tables.chords[chord - K0_CHORDS];
+    } else {
+        chord = CH_TRIAD;
+    }
+    for (uint8_t i = 0; i < K0_MAX_NOTES && steps[i] != 0xFF; i++) {
+        count = add_note(notes, count, chord < CH_MAJOR ? degree_note(at + steps[i]) : at + steps[i]);
     }
     return count;
+}
+
+// Whether a chord number plays as a diatonic chord.
+static bool diatonic(uint8_t chord) {
+    return chord < CH_MAJOR || chord >= K0_CHORDS + K0_CUSTOM_CHORDS || (chord >= K0_CHORDS && tables.chords[chord - K0_CHORDS][0] == 0xFF);
 }
 
 uint8_t k0_pad_notes(uint8_t pad, uint8_t *notes) {
@@ -249,8 +367,12 @@ uint8_t k0_pad_notes(uint8_t pad, uint8_t *notes) {
             return add_note(notes, 0, degree_note(pad / 3 * profile.row_offset + pad % 3));
         case LAY_CHROMATIC:
             return add_note(notes, 0, base_note() + pad);
-        case LAY_CHORD:
-            return chord_notes(profile.chord < CH_MAJOR ? profile.chord : CH_TRIAD, pad, notes);
+        case LAY_CHORD: {
+            // A fixed or custom chord sits on the scale note the pad would play.
+            if (diatonic(profile.chord)) return chord_notes(profile.chord, pad, notes);
+            int16_t root = degree_note(pad);
+            return root >= 0 && root <= 127 ? chord_notes(profile.chord, root, notes) : 0;
+        }
         case LAY_DRUM:
             return add_note(notes, 0, pad < K0_PADS ? profile.drum_notes[pad] : -1);
         default:
@@ -374,7 +496,11 @@ static uint8_t get_state(uint8_t type) {
 static void set_state(uint8_t type, uint8_t value) {
     switch (type) {
         case ACT_SCALE:
-            profile.scale = step(profile.scale, value, 0, K0_SCALES - 1, true);
+            profile.scale = step(profile.scale, value, 0, K0_SCALES + K0_CUSTOM_SCALES - 1, true);
+            // Next and previous pass over the custom scales that are not set.
+            for (uint8_t i = 0; i < K0_CUSTOM_SCALES && value >= K0_UP && !scale_mask(profile.scale); i++) {
+                profile.scale = step(profile.scale, value, 0, K0_SCALES + K0_CUSTOM_SCALES - 1, true);
+            }
             break;
         case ACT_ROOT:
             profile.root = step(profile.root, value, 0, 11, true);

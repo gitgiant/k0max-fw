@@ -6,9 +6,12 @@ clones beside these files; only the keymap lives here.
 
 ## What it does
 
-The plan is in [docs/PRD.md](docs/PRD.md). Built so far (milestones M1 and M2): the controller
-engine, `keyboards/keychron/k0_max/keymaps/midi/engine.c`. Every key is a slot holding a tap and a
-hold action, and 8 profiles are kept in the numpad; the factory profiles are a table in `k0_factory`.
+The plan is in [docs/PRD.md](docs/PRD.md). Built so far (milestones M1 to M3), in
+`keyboards/keychron/k0_max/keymaps/midi/`: the controller engine (`engine.c`), where every key is a
+slot holding a tap and a hold action and 8 profiles are kept in the numpad (the factory profiles are
+a table in `k0_factory`); the SysEx protocol a host edits and drives it with (`sysex.c`,
+[docs/PROTOCOL.md](docs/PROTOCOL.md)); and the lights a host or a press draws over the numpad's own
+(`lights.c`).
 
 Three layers (Bluetooth, 2.4 G, RGB and VIA are kept from Keychron's firmware; VIA's keys for the
 controller layer are ignored, as the slot table owns it):
@@ -51,6 +54,17 @@ Other actions exist for the editor to come (M4) and are not on a key yet: a note
 controller on any key, program change, start / stop / continue, and any setting held only while
 a key is down.
 
+A pad lights white as it is hit and fades (a press rule of the factory profiles; the numpad's
+lighting must be on). Over SysEx a host can read and write profiles, add 8 scales and 8 chords of
+its own, select what the keys select, run any action, colour every key, and send a level for the
+numpad to draw as a meter. `tools/k0.py` does all of that from a computer:
+
+```sh
+pip install python-rtmidi
+tools/k0.py identify   # or: state, watch
+tools/k0.py check      # sends every command and checks every answer
+```
+
 Fn layer, added to Keychron's (its Bluetooth, 2.4 G, RGB and media keys are unchanged):
 
 | Fn + | Does |
@@ -66,7 +80,7 @@ Nothing here knows about any one synth: the receiver decides what a note or the 
 ## Test
 
 ```sh
-./test.sh         # the engine's checks, on this computer (no numpad needed)
+./test.sh         # the engine's and the protocol's checks, on this computer (no numpad needed)
 ```
 
 ## Build
@@ -78,6 +92,8 @@ Nothing here knows about any one synth: the receiver decides what a note or the 
 
 ## Flash
 
+The first start of a build whose stored profile format changed (M3 did) clears the saved profiles.
+
 1. Put the numpad in DFU mode. With this firmware: Fn + Enter, or hold Fn while plugging it in (this
    also clears the saved settings and profiles). From stock firmware: unplug it, set the switch to Cable, hold the
    reset button under the `0` keycap (or the top-left key next to the knob, Esc), plug it in.
@@ -88,7 +104,7 @@ is in the chip's ROM, so a bad build cannot lock the numpad out.
 
 ## Planned
 
-Milestones M3 to M6 of [docs/PRD.md](docs/PRD.md): a SysEx protocol, the web editor, lights,
+Milestones M4 to M6 of [docs/PRD.md](docs/PRD.md): the web editor, scale and guide lights,
 combos, a step sequencer and a looper.
 
 ## Licence

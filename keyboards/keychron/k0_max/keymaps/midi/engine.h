@@ -100,6 +100,47 @@ enum k0_chord {
 
 enum k0_transport { TR_START, TR_STOP, TR_CONTINUE };
 
+// Scales and chords of the user's own, kept beside the profiles and shared by all of them.
+// As a scale number they follow the built-in ones (K0_SCALES + n); chords likewise (K0_CHORDS + n).
+#define K0_CUSTOM_SCALES 8
+#define K0_CUSTOM_CHORDS 8
+
+typedef struct {
+    uint8_t scales[K0_CUSTOM_SCALES][2];            // a 12-bit mask as k0_scale_masks, low byte first; 0 = not set
+    uint8_t chords[K0_CUSTOM_CHORDS][K0_MAX_NOTES]; // semitones above the chord's root; 0xFF ends the list
+} k0_tables_t;
+
+// A press rule: what a key's light does when the key is pressed, with no host involved (lights.c).
+enum k0_effect {
+    FX_NONE,   // the rule is not used
+    FX_FLASH,  // on for the time
+    FX_FADE,   // on, fading out over the time
+    FX_PULSE,  // up and down once over the time
+    FX_BLINK,  // on and off while held; the time is one on and off
+    FX_SOLID,  // on while held
+    // These light other keys around the pressed one, out to radius keys:
+    FX_RIPPLE, // a ring moving outward over the time
+    FX_SPLASH, // a ripple that fades as it goes
+    FX_CROSS,  // the key's row and column, spreading and fading
+    FX_WIDE,   // the neighbours, dimmer further out, fading
+    K0_EFFECTS,
+};
+
+// A rule's target, or a light command's: a slot, or one of these.
+#define K0_T_PADS 0x7D     // every key whose tap is a pad
+#define K0_T_CONTROLS 0x7E // every other key
+#define K0_T_ALL 0x7F
+
+typedef struct {
+    uint8_t target, effect; // target: a slot or K0_T_*
+    uint8_t r, g, b;        // 0-255
+    uint8_t time_10ms;      // 0 = 150 ms
+    uint8_t radius;         // spreading effects, in keys; 0 = 3
+    uint8_t reserved;
+} k0_rule_t;
+
+#define K0_RULES 8
+
 #define K0_PROFILES 8
 #define K0_NAME 16
 
@@ -109,10 +150,10 @@ typedef struct {
     uint8_t   channel;       // 1-16
     uint8_t   root;          // 0 = C ... 11 = B
     int8_t    octave;        // pad 0 plays the root in this octave; 4 with root C is note 60
-    uint8_t   scale;         // enum k0_scale
+    uint8_t   scale;         // enum k0_scale, or K0_SCALES + n for custom scale n
     uint8_t   layout;        // enum k0_layout
     uint8_t   row_offset;    // LAY_ISO
-    uint8_t   chord;         // LAY_CHORD: a diatonic enum k0_chord
+    uint8_t   chord;         // LAY_CHORD: an enum k0_chord, or K0_CHORDS + n for custom chord n
     uint8_t   drum_channel;  // LAY_DRUM: 1-16, or 0 for the profile's channel
     uint8_t   velocity;      // 1-127
     uint8_t   accent;        // velocity while an ACT_ACCENT key is held
@@ -122,10 +163,13 @@ typedef struct {
     uint8_t   reserved;
     k0_slot_t slots[K0_KEYS];
     k0_knob_t knob[K0_KNOBS];
+    k0_rule_t rules[K0_RULES];
 } k0_profile_t;
 
-// Storage: a 4-byte header, then for each profile a valid mark, the profile and a checksum.
-#define K0_STORAGE_SIZE (4 + K0_PROFILES * (sizeof(k0_profile_t) + 2))
+// Storage: a 4-byte header, then for each profile a valid mark, the profile and a checksum, then
+// the custom tables the same way.
+#define K0_STORAGE_SIZE (4 + K0_PROFILES * (sizeof(k0_profile_t) + 2) + sizeof(k0_tables_t) + 2)
+#define K0_PROFILE_FORMAT 2 // changes whenever the stored layout does; older storage is set up anew
 
 enum k0_scale {
     SC_MAJOR, SC_MINOR, SC_HARMONIC_MINOR, SC_MELODIC_MINOR, SC_DORIAN, SC_PHRYGIAN, SC_LYDIAN,
@@ -151,6 +195,23 @@ uint8_t k0_profile_index(void);
 
 // Writes the live profile to its place in storage.
 void k0_save(void);
+
+// For a host that edits profiles (sysex.c). k0_profile_ok says whether a profile is safe to use;
+// the functions taking one refuse it (false) when it is not.
+bool    k0_profile_ok(const k0_profile_t *p);
+uint8_t k0_checksum(const k0_profile_t *p);              // sum = 0x5A, then sum = sum * 31 + byte, for each byte
+bool    k0_stored(uint8_t index, k0_profile_t *p);       // false: nothing stored there, p is the factory profile
+bool    k0_store(uint8_t index, const k0_profile_t *p);  // also made live when index is the profile in use
+bool    k0_set_live(const k0_profile_t *p);              // replaces the live profile, not the stored one
+void    k0_forget(uint8_t index);                        // back to the factory profile
+
+// The custom scales and chords. Setting changes what plays at once; k0_save_tables keeps it.
+const k0_tables_t *k0_tables(void);
+bool               k0_set_scale(uint8_t n, uint16_t mask);                           // the root (bit 0) is always in; 0 clears
+bool               k0_set_chord(uint8_t n, const uint8_t *semitones, uint8_t count); // count 0 clears
+void               k0_save_tables(void);
+
+bool k0_latch(void); // whether latch is on
 
 // The live profile: read it for lights and reports, or change it between key events.
 k0_profile_t *k0_profile(void);
