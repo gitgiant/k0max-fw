@@ -4,7 +4,7 @@ Running log from the design interview (Dec 19 2026). Not yet a full PRD; open it
 
 ## Principles
 - Generic, modular MIDI controller. Not tied to the ESP synth; any MIDI host (synth, DJ software, DAW) must work.
-- Live use: no added latency. Pads fire instantly.
+- **Hard requirement: live instrument, no added latency.** Pads fire on key-down with no gesture wait; lights, SysEx and config work never delay note output. Any feature that adds latency is off by default or rejected.
 - Nothing hard-coded: roles, actions and maps are configuration.
 
 ## Architecture
