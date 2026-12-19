@@ -1,6 +1,6 @@
 # PRD: K0 Max generic MIDI controller
 
-Dec 19, 2026 · @giant · Copy of [gitgiant/prds/prds/k0max.md](https://github.com/gitgiant/prds/blob/main/prds/k0max.md) · Decision log: [DECISIONS.md](DECISIONS.md)
+Dec 19, 2026 · @giant · Source of truth (linked from gitgiant/prds) · Decision log: [DECISIONS.md](DECISIONS.md)
 
 ## Overview and goals
 
