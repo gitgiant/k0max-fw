@@ -63,7 +63,7 @@ Fn + knob press, or Select mode 2, turns host mode on; the same gesture, Select 
 the number pad (Fn + `-`) turns it off. It is off at power-on. In host mode the controller sends
 no notes or controllers of its own and its press rules do not light: every key of the controller
 layer (Fn stays Fn) and every click of the knob goes to the host, which draws the lights.
-Turning it on lets go of held keys as fingers would (latch keeps its notes; a key that was
+Turning it on darkens every key (the host draws over that) and lets go of held keys as fingers would (latch keeps its notes; a key that was
 waiting to be a tap or a hold does neither) and leaves the number pad; turning it off gives the
 lights back to the numpad (as Release). The state's mode says 2 throughout.
 

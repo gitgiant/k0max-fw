@@ -116,8 +116,10 @@ bool k0_host(void) {
 void k0_set_host(bool on) {
     if (on == host) return;
     if (on) {
+        static const uint8_t dark[K0_LEDS * 3];
         k0_port_controller();
         k0_let_go();
+        k0_lights_frame(dark); // dark until the host draws: the mode shows at once
     } else {
         k0_lights_release();
     }

@@ -664,6 +664,7 @@ int main(void) {
     sent("its real release sends nothing more", "");
     send(CMD_STATE, -1);
     is("the state says host", reply[11], K0_MODE_HOST);
+    is("every key went dark", light(S_P5), 0);
     replies = reply_size = 0;
     k0_host_key(S_P2, true);
     got("a key goes to the host", "f0 7d 01 34 15 01 f7");
