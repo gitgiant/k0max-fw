@@ -252,7 +252,7 @@ export class K0 {
 }
 
 function stateOf(d) {
-  return { profile: d[0], layout: d[1], scale: d[2], root: d[3], octave: d[4] - 1, channel: d[5], latch: !!d[6], numpad: !!d[7],
+  return { profile: d[0], layout: d[1], scale: d[2], root: d[3], octave: d[4] - 1, channel: d[5], latch: !!d[6], numpad: d[7] === 1, host: d[7] === 2,
     // The chord modifiers that are on, held or left on: a bit for each of CHORD_MODS, and MOD_SUS2 (firmware 0.7 on; 0 before).
     mods: d.length > 9 ? d[8] << 7 | d[9] : 0,
   };

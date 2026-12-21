@@ -136,7 +136,7 @@ int main(void) {
     // Identify: what the numpad is and how much it holds.
     start();
     send(CMD_IDENTIFY, -1);
-    got("identify", "f0 7d 01 01 01 00 08 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
+    got("identify", "f0 7d 01 01 01 00 09 02 1b 1a 01 08 02 5a 16 1e 15 08 0e 08 08 38 f7");
     is("the profile size it reports", reply[12] << 7 | reply[13], sizeof(k0_profile_t));
     is("the storage size it reports", reply[14] << 7 | reply[15], K0_STORAGE_SIZE);
 
@@ -199,7 +199,7 @@ int main(void) {
     static const struct {
         uint8_t what, value, most;
     } selects[] = {
-        {SEL_PROFILE, 4, 7}, {SEL_LAYOUT, LAY_CHORD, 4}, {SEL_SCALE, SC_DORIAN, K0_SCALES + K0_CUSTOM_SCALES - 1}, {SEL_ROOT, 9, 11}, {SEL_OCTAVE, 3, 10}, {SEL_CHANNEL, 10, 16}, {SEL_MODE, 1, 1}};
+        {SEL_PROFILE, 4, 7}, {SEL_LAYOUT, LAY_CHORD, 4}, {SEL_SCALE, SC_DORIAN, K0_SCALES + K0_CUSTOM_SCALES - 1}, {SEL_ROOT, 9, 11}, {SEL_OCTAVE, 3, 10}, {SEL_CHANNEL, 10, 16}, {SEL_MODE, 1, K0_MODE_HOST}};
     for (int i = 0; i < K0_SELECTS; i++) {
         send(CMD_SELECT, selects[i].what, selects[i].value, -1);
         acked("select", CMD_SELECT, ST_OK);
@@ -217,6 +217,7 @@ int main(void) {
     is("next: the other mode", mode, 1);
     send(CMD_SELECT, SEL_MODE, K0_SEL_DOWN, -1);
     is("and back", mode, 0);
+
     send(CMD_SELECT, SEL_ROOT, K0_SEL_UP, -1);
     send(CMD_SELECT, SEL_OCTAVE, K0_SEL_DOWN, -1);
     send(CMD_SELECT, SEL_PROFILE, K0_SEL_DOWN, -1);
@@ -647,6 +648,43 @@ int main(void) {
     for (int i = 0; i < K0_KEYS; i++) k0_lights_key(i, false, 9200);
     clock_ = 9300;
     is("all released", light(S_ENTER), -1);
+
+    // Host mode: held keys are let go (latch keeps its notes), keys and knob go to the host.
+    start();
+    log_[0] = 0;
+    k0_key(S_P1, true, 0);
+    is("a pad sounds", strstr(log_, "on ") != NULL, 1);
+    log_[0] = 0;
+    send(CMD_SELECT, SEL_MODE, K0_MODE_HOST, -1);
+    acked("select: host mode", CMD_SELECT, ST_OK);
+    is("host mode is on", k0_host(), 1);
+    is("the held pad was let go", strstr(log_, "off ") != NULL, 1);
+    log_[0] = 0;
+    k0_key(S_P1, false, 50);
+    sent("its real release sends nothing more", "");
+    send(CMD_STATE, -1);
+    is("the state says host", reply[11], K0_MODE_HOST);
+    replies = reply_size = 0;
+    k0_host_key(S_P2, true);
+    got("a key goes to the host", "f0 7d 01 34 15 01 f7");
+    replies = reply_size = 0;
+    k0_host_knob(false);
+    got("the knob goes to the host", "f0 7d 01 35 00 f7");
+    send(CMD_SELECT, SEL_MODE, 0, -1);
+    is("host mode off again", k0_host(), 0);
+    run(ACT_LATCH, 0);
+    k0_key(S_P1, true, 100);
+    log_[0] = 0;
+    k0_set_host(true);
+    sent("latched: the note rings on", "");
+    k0_set_host(false);
+    run(ACT_LATCH, 0);
+    is("latch off: the note stops", strstr(log_, "off ") != NULL, 1);
+    k0_set_host(true);
+    send(CMD_SELECT, SEL_MODE, 1, -1);
+    is("the number pad leaves host mode", k0_host(), 0);
+    is("and is the number pad", mode, 1);
+    k0_port_controller();
 
     printf("%d checks, %d failed\n", checks, failed);
     return failed != 0;

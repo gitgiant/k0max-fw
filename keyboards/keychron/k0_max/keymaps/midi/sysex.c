@@ -20,8 +20,10 @@ static k0_profile_t buffer; // the profile being read or written
 static bool         push;
 static uint8_t      pushed[STATE_SIZE];
 
+static bool host;
+
 void k0_sysex_init(void) {
-    receiving = push = false;
+    receiving = push = host = false;
     memset(&buffer, 0, sizeof buffer);
 }
 
@@ -86,7 +88,7 @@ static void state(uint8_t *s) {
     s[4] = p->octave + 1;
     s[5] = p->channel;
     s[6] = k0_latch();
-    s[7] = k0_port_mode();
+    s[7] = host ? K0_MODE_HOST : k0_port_mode();
     s[8] = k0_chord_mods() >> 7;
     s[9] = k0_chord_mods() & 0x7F;
 }
@@ -103,6 +105,36 @@ void k0_sysex_tick(void) {
     if (!push) return;
     state(now);
     if (memcmp(now, pushed, STATE_SIZE)) send_state();
+}
+
+// ---- host mode ----
+
+bool k0_host(void) {
+    return host;
+}
+
+void k0_set_host(bool on) {
+    if (on == host) return;
+    if (on) {
+        k0_port_controller();
+        k0_let_go();
+    } else {
+        k0_lights_release();
+    }
+    host = on;
+}
+
+void k0_host_key(uint8_t slot, bool pressed) {
+    begin(CMD_KEY);
+    put(slot);
+    put(pressed);
+    end();
+}
+
+void k0_host_knob(bool clockwise) {
+    begin(CMD_KNOB);
+    put(clockwise);
+    end();
 }
 
 // ---- commands ----
@@ -294,9 +326,14 @@ static uint8_t run(uint8_t command, const uint8_t *d, uint16_t n, uint32_t now, 
             static const uint8_t most[SEL_MODE]    = {K0_PROFILES - 1, K0_LAYOUTS - 1, K0_SCALES + K0_CUSTOM_SCALES - 1, 11, 10, 16};
             if (n != 2) return ST_LENGTH;
             if (d[0] == SEL_MODE) {
-                // 0 controller, 1 number pad; next and previous both switch.
-                if (d[1] > 1 && d[1] < K0_SEL_DOWN) return ST_VALUE;
-                if (d[1] > 1 ? !k0_port_mode() : d[1]) {
+                // 0 controller, 1 number pad, 2 host; next and previous switch the first two.
+                if (d[1] > K0_MODE_HOST && d[1] < K0_SEL_DOWN) return ST_VALUE;
+                if (d[1] == K0_MODE_HOST) {
+                    k0_set_host(true);
+                    return ST_OK;
+                }
+                k0_set_host(false);
+                if (d[1] > K0_MODE_HOST ? !k0_port_mode() : d[1]) {
                     k0_run((k0_action_t){ACT_NUMPAD});
                 } else {
                     k0_port_controller();

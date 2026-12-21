@@ -34,7 +34,7 @@ F0 7D <protocol> <command> <payload…> F7
 | Cmd | Name | Payload | Answer |
 |---|---|---|---|
 | `01` | Identify | none | `01` protocol, firmware major, minor, profile format, keys (27), LEDs (26), knobs (1), profiles (8), profile size:2, storage size:2, built-in scales, custom scale places, built-in chords, custom chord places, press rules a profile, chunk size |
-| `02` | State | none | `02` profile, layout, scale, root, octave + 1, channel, latch (0/1), mode (0 controller, 1 number pad), chord modifiers:2 (firmware 0.7 on): those on, held or left on by a tap, a bit each in the order of the chord modifier action's numbers, and bit 10 where sus is sus2 |
+| `02` | State | none | `02` profile, layout, scale, root, octave + 1, channel, latch (0/1), mode (0 controller, 1 number pad, 2 host: firmware 0.9 on), chord modifiers:2 (firmware 0.7 on): those on, held or left on by a tap, a bit each in the order of the chord modifier action's numbers, and bit 10 where sus is sus2 |
 | `03` | Push | 0 or 1 | ACK. When on, the numpad sends `02` by itself whenever the state changes. Off at power-on |
 | `10` | Load | place 0 to 7, or `7F` for the live profile | `10` place, stored (0: nothing stored there, the factory profile was loaded), size:2, checksum:2. Fills the buffer |
 | `11` | Read | offset:2, count (1 to chunk size) | `11` offset:2, packed bytes of the buffer |
@@ -52,10 +52,27 @@ F0 7D <protocol> <command> <payload…> F7
 | `24` | Light level | target, value 0 to 127, style | Style 0 off, 1 meter (a bar up the rows of pads), 2 pulse (brightness), 3 hue (blue to red). Draws with the colour set on the key, white where none is |
 | `25` | Lights | none | `25` 26 colours, then 4 bytes whose bits (LED 0 lowest, 7 a byte) are set where the host layer or a press rule is drawing |
 | `26` | Rule | rule 0 to 7, packed rule (8 bytes) | ACK. Sets a press rule of the live profile |
-| `30` | Select | what, value | ACK. What: 0 profile, 1 layout, 2 scale, 3 root, 4 octave + 1, 5 channel, 6 mode (0 controller, 1 number pad; firmware 0.5 on). Value: the number, or `7F` next, `7E` previous |
+| `30` | Select | what, value | ACK. What: 0 profile, 1 layout, 2 scale, 3 root, 4 octave + 1, 5 channel, 6 mode (0 controller, 1 number pad; firmware 0.5 on; 2 host, firmware 0.9 on; next and previous switch only the first two). Value: the number, or `7F` next, `7E` previous |
 | `31` | Action | packed action (4 bytes) | ACK. Runs any action as a short press |
 | `32` | Press | slot, 1 down or 0 up | ACK. The key goes down or up as under a finger: its notes go out, its press rules light. The host must send the up. Refused (value) for a down while a number pad. Firmware 0.5 on |
 | `33` | Boot | `44 46 55` ("DFU") | ACK, then the numpad restarts into its bootloader, to be flashed. Firmware 0.8 on |
+
+### Host mode (firmware 0.9 on)
+
+Fn + knob press, or Select mode 2, turns host mode on; the same gesture, Select mode 0 or 1, or
+the number pad (Fn + `-`) turns it off. It is off at power-on. In host mode the controller sends
+no notes or controllers of its own and its press rules do not light: every key of the controller
+layer (Fn stays Fn) and every click of the knob goes to the host, which draws the lights.
+Turning it on lets go of held keys as fingers would (latch keeps its notes; a key that was
+waiting to be a tap or a hold does neither) and leaves the number pad; turning it off gives the
+lights back to the numpad (as Release). The state's mode says 2 throughout.
+
+Sent by the numpad, never answered:
+
+| Command | Name | Payload |
+|---|---|---|
+| `34` | Key | slot, 1 down or 0 up. An up may come without its down (a key held as the mode changed) |
+| `35` | Knob | 1 clockwise, 0 the other way: one message a click. The knob press is a Key (slot 0) |
 
 The buffer holds one profile. To read a profile: Load, then Read it in chunks. To change one: Write all of it in chunks, then Commit with its checksum: start at `5A`, then for each byte `sum = (sum * 31 + byte) & FF`. A profile that fails the numpad's checks (a channel of 0, an unknown action) is refused whole. Commit to `7F` and Select change what plays but store nothing; Save, and Commit to a place, write to the numpad's storage.
 

@@ -242,6 +242,9 @@ void k0_tick(uint32_t now);
 // Runs an action as a short press and release (for keys outside the slot table).
 void k0_run(k0_action_t action);
 
+// Lets go of every held key as if fingers left it (latch keeps its notes; a key waiting to see
+// whether it is a tap or a hold does neither); their real releases then do nothing.
+void k0_let_go(void);
 // Stops everything held keys are sounding; their releases then do nothing.
 // For changes of mode or profile.
 void k0_release_all(void);

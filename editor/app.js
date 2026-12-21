@@ -398,7 +398,7 @@ function renderHeader() {
   $('state').replaceChildren(...(S.k0 && s
     ? [h('span', { class: 'dot on' }), h('b', {}, `Firmware ${S.info.firmware}`),
       ` · playing profile ${s.profile + 1}: ${NOTES[s.root]} ${scaleLabel(s.scale)}, octave ${s.octave}, channel ${s.channel}`,
-      s.latch ? ' · latch on' : '', s.numpad ? ' · as a number pad ' : ' ',
+      s.latch ? ' · latch on' : '', s.host ? ' · in host mode (Fn + knob press leaves it) ' : s.numpad ? ' · as a number pad ' : ' ',
       h('button', { id: 'mode', title: 'On the numpad: Fn + minus', onclick: () => S.k0.select(k.SELECT.MODE, s.numpad ? 0 : 1).then(() => S.k0.state()).then(onState, needs05) },
         s.numpad ? 'Back to the controller' : 'Use as a number pad')]
     : [h('span', { class: 'dot' }), `Not connected. Profiles can be edited and kept as files; connect to play and save “${p.name}” on the numpad.`]));

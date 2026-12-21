@@ -116,6 +116,7 @@ Fn layer, added to Keychron's (its Bluetooth, 2.4 G, RGB and media keys are unch
 | `-` | Switch between controller and number pad |
 | `+` | All notes off |
 | Enter | Restart into the bootloader (for flashing) |
+| Knob press | Host mode on / off: the keys and the knob go to the host (a synth, say) instead of playing, and it lights them ([docs/PROTOCOL.md](docs/PROTOCOL.md)). Lighting on / off is still on Fn + `0` |
 
 Nothing here knows about any one synth: the receiver decides what a note or the controller means.
 

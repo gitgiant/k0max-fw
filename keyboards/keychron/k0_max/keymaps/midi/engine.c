@@ -674,6 +674,14 @@ static void stop_notes(void) {
     unlatch();
 }
 
+void k0_let_go(void) {
+    for (held_t *h = held; h < held + K0_KEYS; h++) {
+        if (h->phase == IDLE) continue;
+        undo(h, false);
+        h->phase = DEAD;
+    }
+}
+
 void k0_release_all(void) {
     for (held_t *h = held; h < held + K0_KEYS; h++) {
         undo(h, true);

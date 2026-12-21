@@ -26,6 +26,7 @@ enum {
     CC_DN = QK_USER_0, // knob left
     CC_UP,             // knob right
     SLOT,              // placeholder for a key the slot table owns
+    HOST_TG,           // Fn + knob press: host mode on / off (sysex.h)
 };
 
 // clang-format off
@@ -50,9 +51,10 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
     // Keychron's Fn layer, plus: left column octave up/down and channel up/down,
     // Fn + minus switches between controller and number pad, Fn + plus is all notes off,
-    // Fn + Enter restarts into the bootloader for flashing.
+    // Fn + Enter restarts into the bootloader for flashing, Fn + knob press toggles host mode
+    // (lighting on / off stays on Fn + 0).
     [FN] = LAYOUT_tenkey_27(
-        UG_TOGG, BT_HST1, BT_HST2, BT_HST3, P2P4G,
+        HOST_TG, BT_HST1, BT_HST2, BT_HST3, P2P4G,
         MI_OCTU, UG_NEXT, UG_VALU, UG_HUEU, TG(NUM),
         MI_OCTD, UG_PREV, UG_VALD, UG_HUED, MI_AOFF,
         MI_CHNU, UG_SATU, UG_SPDU, KC_MPRV,
@@ -182,13 +184,34 @@ bool rgb_matrix_indicators_user(void) {
     return true;
 }
 
-// Leaving the controller by any route (Fn + minus too) stops what is sounding.
+// Leaving the controller by any route (Fn + minus too) stops what is sounding, and leaves host mode.
 layer_state_t layer_state_set_user(layer_state_t state) {
-    if (layer_state_cmp(state, NUM) && !layer_state_is(NUM)) k0_release_all();
+    if (layer_state_cmp(state, NUM) && !layer_state_is(NUM)) {
+        k0_set_host(false);
+        k0_release_all();
+    }
     return state;
 }
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    // Host mode: the controller layer's keys and knob go to the host, Fn stays Fn. A key held
+    // since before host mode came on is still the engine's when it is let go.
+    if (k0_host() && get_highest_layer(layer_state) == MIDI && !IS_QK_MOMENTARY(keycode)) {
+        if (record->event.type == KEY_EVENT) {
+            uint8_t slot = slot_at[record->event.key.row][record->event.key.col];
+            if (!record->event.pressed && k0_key(slot, false, timer_read32())) return false;
+            if (slot < K0_KEYS) k0_host_key(slot, record->event.pressed);
+            return false;
+        }
+        if (keycode == CC_DN || keycode == CC_UP) {
+            if (record->event.pressed) k0_host_knob(keycode == CC_UP);
+            return false;
+        }
+    }
+    if (keycode == HOST_TG) {
+        if (record->event.pressed) k0_set_host(!k0_host());
+        return false;
+    }
     if (record->event.type == KEY_EVENT) {
         uint8_t slot = slot_at[record->event.key.row][record->event.key.col];
         // A press is the engine's while the controller layer is on top; a release is the
