@@ -41,12 +41,13 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         SLOT,    SLOT,    SLOT,    SLOT,
         MO(FN),  SLOT,             SLOT,    SLOT ),
 
+    // M1-M4 are F13-F16: ordinary keys no computer uses, for a synth that is paired over Bluetooth.
     [NUM] = LAYOUT_tenkey_27(
         KC_MUTE, KC_ESC,  KC_DEL,  KC_TAB,  KC_BSPC,
-        MC_1,    KC_NUM,  KC_PSLS, KC_PAST, KC_PMNS,
-        MC_2,    KC_P7,   KC_P8,   KC_P9,   KC_PPLS,
-        MC_3,    KC_P4,   KC_P5,   KC_P6,
-        MC_4,    KC_P1,   KC_P2,   KC_P3,
+        KC_F13,  KC_NUM,  KC_PSLS, KC_PAST, KC_PMNS,
+        KC_F14,  KC_P7,   KC_P8,   KC_P9,   KC_PPLS,
+        KC_F15,  KC_P4,   KC_P5,   KC_P6,
+        KC_F16,  KC_P1,   KC_P2,   KC_P3,
         MO(FN),  KC_P0,            KC_PDOT, KC_PENT ),
 
     // Keychron's Fn layer, plus: left column octave up/down and channel up/down,
