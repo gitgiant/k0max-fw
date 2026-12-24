@@ -32,6 +32,7 @@ static uint32_t frame_now;
 // stays while it fades.
 typedef struct {
     uint8_t  slot, what, held, from; // from: how far in it was (0-255) at `at`
+    uint8_t  hue;                    // the colour it starts in (rainbow())
     uint32_t t0, at;                 // its effect began; pressed or let go
 } pad_t;
 
@@ -50,13 +51,14 @@ static const uint8_t pad_effect_first[K0_PAD_THINGS] = {
     [PAD_SLASH] = PFX_BREATHE, [PAD_STAR] = PFX_SPARKLE, [PAD_MINUS] = PFX_DROPS, [PAD_PLUS] = PFX_RINGS,
     [PAD_ENTER] = PFX_FLIP,    [PAD_ZERO] = PFX_SWELL,
 };
-// The colour each modifier starts in (rainbow()): it goes round the circle from there while it is held.
+// The colour each modifier starts in (rainbow()): it goes round the circle from there while it is held. What is
+// played does too, and starts a step further each time.
 static const uint8_t mod_hue[K0_PAD_THINGS] = {
     [PAD_M1] = 0,    [PAD_NUM] = 22,  [PAD_SLASH] = 129,  [PAD_STAR] = 37,
     [PAD_MINUS] = 0, [PAD_PLUS] = 86, [PAD_ENTER] = 226, [PAD_ZERO] = 172,
 };
 #define HUE_ROUND 3000 // ms for once round
-#define TONE_SWAY 2400 // ms for the colour of what is played to go up, down and back
+#define HUE_STEP 37 // a seventh of the circle
 
 // Where each key is, in half keys from the top-left one (the tall and wide keys sit between rows
 // and columns).
@@ -254,6 +256,8 @@ void k0_lights_pad_key(uint8_t slot, bool pressed, uint32_t now) {
         pad_drop(i--);
     }
     if (what < PAD_M1 && pad_effect[what] <= PFX_BLOOM) p.from = 255; // a hit is there at once
+    static uint8_t next;
+    p.hue = what < PAD_M1 ? next += HUE_STEP : mod_hue[what];
     if (pads_on == PADS) pad_drop(0);
     pads[pads_on++] = p;
 }
@@ -353,15 +357,14 @@ static uint32_t pad_far(const pad_t *p, uint8_t slot) {
     return isqrt(4 * (dx * dx + dy * dy));
 }
 
-// The colour of what is played. Dark to bright: blue, violet, pink, orange, yellow. While it is held the colour
-// sways a stop to either side (teal and lime beyond the ends), in waves that run outwards from the key.
-static void tone(const pad_t *p, uint8_t slot, uint8_t rgb[3]) {
-    static const uint8_t stops[7][3] = {{0, 200, 170}, {0, 40, 255}, {120, 0, 255}, {255, 0, 120}, {255, 90, 0}, {255, 210, 40}, {150, 255, 30}};
-    // In 1/256 of a stop. The wave starts in the middle, at the tone itself.
-    uint32_t wave = triangle(frame_now - p->t0 + TONE_SWAY * 5 / 4 - pad_far(p, slot) * 25, TONE_SWAY);
-    uint32_t to   = pad_tone * 4 * 256 / K0_TONE_MAX + 2 * wave;
-    if (to > 6 * 256 - 1) to = 6 * 256 - 1;
-    for (uint8_t i = 0; i < 3; i++) rgb[i] = (stops[to >> 8][i] * (256 - (to & 255)) + stops[(to >> 8) + 1][i] * (to & 255)) >> 8;
+// The colour of a key's effect on another: round the circle with the time, and behind with the distance.
+static void pad_colour(const pad_t *p, uint8_t slot, uint8_t rgb[3]) {
+    rainbow(p->hue + (frame_now - p->t0) * 256 / HUE_ROUND - pad_far(p, slot) * 2, rgb);
+}
+
+// Dimmer (0-255) in a dark scale.
+static uint32_t pad_bright(void) {
+    return 90 + pad_tone * 165 / K0_TONE_MAX;
 }
 
 // Any number to one that looks random.
@@ -487,8 +490,8 @@ static bool rings_lay(uint8_t slot, uint8_t rgb[3], uint32_t by) {
         uint32_t light = sends_rings(p) ? rings_light(p, slot, &dark) * by / 255 : 0;
         uint8_t  c[3];
         if (!light) continue;
-        tone(p, slot, c);
-        for (uint8_t i = 0; i < 3; i++) c[i] = c[i] * (90 + pad_tone * 165 / K0_TONE_MAX) / 255;
+        pad_colour(p, slot, c);
+        for (uint8_t i = 0; i < 3; i++) c[i] = c[i] * pad_bright() / 255;
         mix(rgb, c, light);
         drawn = true;
     }
@@ -505,12 +508,8 @@ static bool see_through(uint8_t effect) {
 // other modifiers' effects cover it already.
 static bool pad_lay(const pad_t *p, uint8_t effect, uint8_t slot, uint8_t rgb[3], uint32_t by, uint32_t others) {
     uint8_t  c[3];
-    uint32_t bright = 90 + pad_tone * 165 / K0_TONE_MAX; // dimmer in a dark scale
-    if (p->what < PAD_M1) {
-        tone(p, slot, c);
-    } else {
-        rainbow(mod_hue[p->what] + (frame_now - p->t0) * 256 / HUE_ROUND - pad_far(p, slot) * 2, c);
-    }
+    uint32_t bright = pad_bright();
+    pad_colour(p, slot, c);
     uint32_t light = effect == PFX_OFF ? 0 : pad_light(effect, p, slot, c);
     if (p->what < PAD_M1 && p->slot == slot && effect != PFX_OFF) light = 255; // the key played stays lit
     light = light * light / 255; // the eye sees dim light as brighter than it is

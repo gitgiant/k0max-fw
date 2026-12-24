@@ -116,6 +116,13 @@ static long light(uint8_t slot) {
     return reply[4 + 3 * led] << 16 | reply[5 + 3 * led] << 8 | reply[6 + 3 * led];
 }
 
+// The brightest of a key's three colours.
+static int most(uint8_t slot) {
+    long c = light(slot);
+    int  r = c >> 16 & 127, g = c >> 8 & 127, b = c & 127;
+    return c < 0 ? -1 : r > g ? (r > b ? r : b) : g > b ? g : b;
+}
+
 static void rule(uint8_t n, k0_rule_t r) {
     uint8_t payload[11] = {n};
     pack((const uint8_t *)&r, sizeof r, payload + 1);
@@ -697,12 +704,12 @@ int main(void) {
     k0_lights_pad_key(S_P1, true, 0);
     k0_lights_pad_key(S_P1, false, 60);
     clock_ = 500;
-    is("a tap sends one ring: near", light(S_P4) > 0x200000, 1);
+    is("a tap sends one ring: near", most(S_P4) > 32, 1);
     is("not yet far", light(S_BKSP), 0);
     k0_lights_pad_key(S_P1, true, 500);
     k0_lights_pad_key(S_P1, false, 560);
     clock_ = 1160;
-    is("then far, as bright, a second tap or not", light(S_BKSP) > 0x200000, 1);
+    is("then far, as bright, a second tap or not", most(S_BKSP) > 32, 1);
     clock_ = 2700;
     is("and it is over", light(S_BKSP), -1);
     k0_lights_reset();
@@ -752,7 +759,11 @@ int main(void) {
     is("an effect out of range", k0_lights_pad_set(PAD_NOTES, K0_PAD_EFFECTS), 0);
     is("a thing out of range", k0_lights_pad_set(K0_PAD_THINGS, 0), 0);
     k0_lights_pad_key(S_P5, true, 2000);
-    is("a note lights its key at once, in the bright colour", light(S_P5), 0x7F6813);
+    is("a note lights its key at once, brightly", most(S_P5) >= 126, 1);
+    long tapped = light(S_P5);
+    k0_lights_pad_key(S_P9, true, 2000);
+    is("the next starts in another colour", light(S_P9) != tapped, 1);
+    k0_lights_pad_key(S_P9, false, 2000);
     is("not yet the far ones", light(S_ESC), -1);
     k0_lights_pad_key(S_P5, false, 2000);
     clock_ = 2550;
@@ -761,9 +772,10 @@ int main(void) {
     k0_lights_pad_set(PAD_SET_TONE, 0);
     k0_lights_pad_key(S_P5, true, 2600);
     clock_ = 2600;
-    is("a dark chord is blue and dim", light(S_P5), 0x00072C);
+    is("a dark chord is dim", most(S_P5) > 20 && most(S_P5) < 50, 1);
+    long dim = light(S_P5);
     clock_ = 3000;
-    is("its colour moves while it is held", light(S_P5) != 0x00072C, 1);
+    is("its colour moves while it is held", light(S_P5) != dim, 1);
     is("and rings go out from it", light(S_P6) > 0, 1);
     // A modifier pressed again while it fades goes on from there.
     k0_lights_pad_key(S_PLUS, true, 2100);
@@ -806,7 +818,7 @@ int main(void) {
     uint8_t steps[6] = {what >> 3, what & 7, value >> 3, value & 7, check >> 3, check & 7};
     for (int i = 0; i < 6; i++) k0_lights_link(steps[i] << 2 | (i % 2 ? 0 : 2), 8000 + 40 * i);
     long bright = light(S_P5);
-    is("the tone came by the lock lights", bright >> 16 > 0x40, 1);
+    is("the tone came by the lock lights", most(S_P5) > 120, 1);
     steps[3] ^= 1;
     for (int i = 0; i < 6; i++) k0_lights_link(steps[i] << 2 | (i % 2 ? 0 : 2), 9000 + 40 * i);
     is("a damaged message changes nothing", light(S_P5), bright);
