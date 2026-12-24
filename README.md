@@ -20,7 +20,7 @@ controller layer are ignored, as the slot table owns it):
 | Layer | Keys | Knob |
 |---|---|---|
 | Controller (at power-on) | See below | Controller 30, value 0 to 127, 2 a click, starting from 64. Pushed in and turned: controller 31 |
-| Number pad | The stock keys, M1-M4 as F13-F16 | Volume |
+| Number pad | The stock keys, M1-M4 as F13-F16; Fn alone, let go: F17 (tap), F18 (held 0.4 s) | Volume |
 | Fn (hold the bottom-left key) | See below | RGB brightness |
 
 Controller layer, factory profiles (C major, pad 0 is note 60, channel 1, velocity 127):

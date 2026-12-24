@@ -42,6 +42,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         MO(FN),  SLOT,             SLOT,    SLOT ),
 
     // M1-M4 are F13-F16: ordinary keys no computer uses, for a synth that is paired over Bluetooth.
+    // Fn alone sends one too when it is let go: F17 after a tap, F18 after a hold (fn_alone).
     [NUM] = LAYOUT_tenkey_27(
         KC_MUTE, KC_ESC,  KC_DEL,  KC_TAB,  KC_BSPC,
         KC_F13,  KC_NUM,  KC_PSLS, KC_PAST, KC_PMNS,
@@ -194,7 +195,30 @@ layer_state_t layer_state_set_user(layer_state_t state) {
     return state;
 }
 
+// Fn on its own in number pad mode: a tap is F17, a hold F18, sent as it is let go, so that Fn with another key
+// or the knob sends neither. Held for longer than FN_LONG, somebody had something else in mind.
+#define FN_HOLD 400
+#define FN_LONG 2500
+static bool     fn_alone;
+static uint32_t fn_at;
+
+static void fn_watch(uint16_t keycode, keyrecord_t *record) {
+    if (keycode != MO(FN)) {
+        if (record->event.pressed) fn_alone = false;
+        return;
+    }
+    if (record->event.pressed) {
+        fn_alone = get_highest_layer(layer_state) == NUM;
+        fn_at    = timer_read32();
+        return;
+    }
+    uint32_t held = timer_elapsed32(fn_at);
+    if (fn_alone && held < FN_LONG) tap_code_delay(held < FN_HOLD ? KC_F17 : KC_F18, 20);
+    fn_alone = false;
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    fn_watch(keycode, record);
     // Host mode: the controller layer's keys and knob go to the host, Fn stays Fn. A key held
     // since before host mode came on is still the engine's when it is let go.
     if (k0_host() && get_highest_layer(layer_state) == MIDI && !IS_QK_MOMENTARY(keycode)) {
