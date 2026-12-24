@@ -6,7 +6,9 @@
 
 #include <string.h>
 
+#include "draw.h"
 #include "engine.h"
+#include "fxlights.h"
 
 typedef struct {
     uint8_t  on; // the host has a colour here
@@ -60,17 +62,6 @@ static const uint8_t mod_hue[K0_PAD_THINGS] = {
 #define HUE_ROUND 3000 // ms for once round
 #define HUE_STEP 37 // a seventh of the circle
 
-// Where each key is, in half keys from the top-left one (the tall and wide keys sit between rows
-// and columns).
-static const uint8_t place[K0_KEYS][2] = {
-    [S_KNOB_PRESS] = {0, 0}, [S_ESC] = {2, 0}, [S_DEL] = {4, 0},   [S_TAB] = {6, 0},  [S_BKSP] = {8, 0},
-    [S_M1] = {0, 2},         [S_NUM] = {2, 2}, [S_SLASH] = {4, 2}, [S_STAR] = {6, 2}, [S_MINUS] = {8, 2},
-    [S_M2] = {0, 4},         [S_P7] = {2, 4},  [S_P8] = {4, 4},    [S_P9] = {6, 4},   [S_PLUS] = {8, 5},
-    [S_M3] = {0, 6},         [S_P4] = {2, 6},  [S_P5] = {4, 6},    [S_P6] = {6, 6},
-    [S_M4] = {0, 8},         [S_P1] = {2, 8},  [S_P2] = {4, 8},    [S_P3] = {6, 8},
-    [S_FN] = {0, 10},        [S_P0] = {3, 10}, [S_DOT] = {6, 10},  [S_ENTER] = {8, 9},
-};
-
 static bool is_pad(uint8_t slot) {
     return k0_profile()->slots[slot].tap.type == ACT_PAD;
 }
@@ -101,6 +92,7 @@ void k0_lights_reset(void) {
     bool ok = stored[0] == PAD_STORED;
     for (uint8_t i = 1; i < sizeof stored; i++) ok &= stored[i] < K0_PAD_EFFECTS;
     memcpy(pad_effect, ok ? stored + 1 : pad_effect_first, sizeof pad_effect);
+    k0_fx_reset();
     pads_on    = 0;
     pad_chords = 1; // until a synth says otherwise
     pad_tone = K0_TONE_MAX / 2;
@@ -237,6 +229,8 @@ static bool pad_over(const pad_t *p, uint32_t now) {
 }
 
 void k0_lights_pad_key(uint8_t slot, bool pressed, uint32_t now) {
+    k0_fx_key(slot, pressed, now);
+    if (pressed && k0_fx_on()) return;
     if (!pressed) {
         for (pad_t *p = pads; p < pads + pads_on; p++) {
             if (p->slot != slot || !p->held) continue;
@@ -292,7 +286,7 @@ bool k0_lights_link(uint8_t leds, uint32_t now) {
     if (n < 6) return n > 1;
     n = 0;
     uint8_t what = got[0] << 3 | got[1], value = got[2] << 3 | got[3];
-    if ((got[4] << 3 | got[5]) == ((what * 5 + value * 3 + 42) & 63)) k0_lights_pad_set(what, value);
+    if ((got[4] << 3 | got[5]) == ((what * 5 + value * 3 + 42) & 63) && !k0_fx_set(what, value, now)) k0_lights_pad_set(what, value);
     return true;
 }
 
@@ -308,7 +302,7 @@ bool k0_lights_begin(uint32_t now) {
     for (uint8_t i = 0; i < pads_on; i++) {
         if (pad_over(&pads[i], now)) pad_drop(i--);
     }
-    bool any = pads_on;
+    bool any = k0_fx_begin(now) || pads_on;
     frame_now = now;
     for (event_t *e = events; e < events + EVENTS; e++) {
         if (!e->on) continue;
@@ -321,26 +315,6 @@ bool k0_lights_begin(uint32_t now) {
     }
     for (uint8_t slot = 1; slot < K0_KEYS && !any; slot++) any = k0_key_lit(slot);
     return any;
-}
-
-static uint8_t isqrt(uint16_t n) {
-    uint8_t r = 0;
-    while ((uint16_t)(r + 1) * (r + 1) <= n) r++;
-    return r;
-}
-
-// 0-255: up to the top by the middle of the period, and back down.
-static uint32_t triangle(uint32_t t, uint32_t period) {
-    t %= period;
-    return t * 2 < period ? t * 510 / period : (period - t) * 510 / period;
-}
-
-// A colour of the rainbow, 0-255 round the circle: 0 red, 86 green, 172 blue.
-static void rainbow(uint8_t h, uint8_t rgb[3]) {
-    uint8_t part = h / 86, up = h % 86 * 255 / 85, most = up > 127 ? up : 255 - up;
-    rgb[part]           = (255 - up) * 255 / most;
-    rgb[(part + 1) % 3] = up * 255 / most;
-    rgb[(part + 2) % 3] = 0;
 }
 
 // Which way a key lies from the 5, 0-255 clockwise round it.
@@ -365,12 +339,6 @@ static void pad_colour(const pad_t *p, uint8_t slot, uint8_t rgb[3]) {
 // Dimmer (0-255) in a dark scale.
 static uint32_t pad_bright(void) {
     return 90 + pad_tone * 165 / K0_TONE_MAX;
-}
-
-// Any number to one that looks random.
-static uint32_t scatter(uint32_t h) {
-    h *= 2654435761u, h ^= h >> 15, h *= 2246822519u;
-    return h ^ h >> 13;
 }
 
 // Drops: every 0.3 s a thin ring opens from another key, the first from the key pressed.
@@ -453,11 +421,6 @@ static uint32_t pad_light(uint8_t effect, const pad_t *p, uint8_t slot, uint8_t 
         default:
             return 0;
     }
-}
-
-// Lays a colour over what is there: by = 255 hides that.
-static void mix(uint8_t rgb[3], const uint8_t over[3], uint32_t by) {
-    for (uint8_t i = 0; i < 3; i++) rgb[i] = (rgb[i] * (255 - by) + over[i] * by) / 255;
 }
 
 // The rings of a key that is played. How bright they make a key, and how dark (0-255) it is around them: that comes
@@ -648,7 +611,11 @@ static bool host_led(uint8_t led, uint8_t rgb[3]) {
 
 bool k0_lights_led(uint8_t led, uint8_t rgb[3]) {
     if (led >= K0_LEDS) return false;
-    if (pads_on) return pad_led(led + 1, rgb);
+    bool fx = k0_fx_shows();
+    if (pads_on || fx) {
+        bool drawn = pads_on && pad_led(led + 1, rgb);
+        return (fx && k0_fx_led(led + 1, rgb)) || drawn;
+    }
     uint8_t under[3];
     memcpy(under, rgb, 3);
     bool drawn = host_led(led, rgb);

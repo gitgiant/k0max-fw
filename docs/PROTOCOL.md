@@ -63,7 +63,7 @@ There is no SysEx over Bluetooth. What a host can send there is the keyboard's l
 number pad mode a synth sets the light effects with it (`k0_lights_link`, `lights.c`). **Not yet tried on
 the numpad:** that its Bluetooth module passes on all five bits, and how fast.
 
-A message is 6 steps, 40 ms apart, then 150 ms of rest. Each step is one byte: bit 1 (Caps Lock) is the
+A message is 6 steps, 25 to 40 ms apart, then 150 ms of rest. Each step is one byte: bit 1 (Caps Lock) is the
 clock, on in the first step and changing every step; bits 2 to 4 carry 3 bits of data; bit 0 (Num Lock)
 stays 0. The data, high bits first: what (6 bits), value (6 bits), check (6 bits:
 `(what * 5 + value * 3 + 42) & 63`). A gap of over 100 ms starts afresh. Nothing is answered, so send
@@ -74,6 +74,14 @@ each message twice.
 | 0 to 9: notes, chords, M1, Num, `/`, `*`, `-`, `+`, Enter, 0 | Its effect, stored in the numpad: 0 off, 1 glow, 2 ripple, 3 bloom, 4 rainbow, 5 spin, 6 breathe, 7 sparkle, 8 scan, 9 rings, 10 flip, 11 rise, 12 pump, 13 bounce, 14 swell, 15 drops (firmware of Dec 24 on; older ones ignore them) |
 | 16 | 1-9 play notes (0) or chords (1, also at power-on). Not stored |
 | 17 | How dark (0, dim lights) or bright (14, full) the scale or chord is; 7 at power-on. Not stored |
+| 18 | Live FX mode on (1) or off (0): the keys are then the synth's effects, 1-9 0 + Num / * - . in the order of `fxlights.h`, and their lights do what the effects do to the sound. The numpad follows its own keys (also Enter: keep, M1-M3: saved ones) |
+| 19 to 34 | Each effect's character, the synth's own steps (note values, or how far) |
+| 35, 36 | The tempo in 0.1 bpm, high and low 6 bits. It counts from 36 on |
+| 37 | The beat: at the message's last step it is this 1/16 of four bars (0 to 63). Every few seconds |
+| 38, 39 | Quantize and filter glide, the synth's steps (0 to 5) |
+| 40 | The DJ filter: 0 dark, 20 off, 40 thin |
+| 41 to 43 | The effects that stay on with no key held: 16 bits, the lowest 6 first |
+| 44 to 52 | What M1, M2 and M3 play: the same, 3 messages each |
 
 ### Host mode (firmware 0.9 on)
 

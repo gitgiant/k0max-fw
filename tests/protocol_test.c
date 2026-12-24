@@ -5,6 +5,7 @@
 #include <stdarg.h>
 
 #include "harness.h"
+#include "fxlights.h"
 #include "lights.h"
 #include "sysex.h"
 
@@ -828,6 +829,63 @@ int main(void) {
     clock_ = 9700;
     is("a chosen effect is still there after a restart", light(S_ENTER) > 0 && light(S_P5) == -1, 1);
     is("Caps Lock by hand is no message", k0_lights_link(2, 9900) || k0_lights_link(0, 10400), 0);
+
+    // A synth's live effects: the keys are effects, and the lights keep its beat.
+    k0_lights_reset();
+    what = FXS_MODE, value = 1, check = (what * 5 + value * 3 + 42) & 63;
+    uint8_t on[6] = {what >> 3, what & 7, value >> 3, value & 7, check >> 3, check & 7};
+    for (int i = 0; i < 6; i++) k0_lights_link(on[i] << 2 | (i % 2 ? 0 : 2), 19000 + 25 * i);
+    is("FX mode came by the lock lights", k0_fx_on(), 1);
+    k0_fx_set(FXS_BEAT, 0, 20000); // 120 bpm: 125 ms a 1/16
+    clock_ = 20050;
+    is("nothing held: a key without an effect is dark", light(S_ESC), 0);
+    k0_lights_pad_key(S_P1, true, 20060);
+    clock_ = 20110;
+    is("chop waits for the next 1/16", light(S_ESC), 0);
+    clock_ = 20150;
+    is("then the whole numpad is on", light(S_ESC), 0x7F0000);
+    clock_ = 20200;
+    is("off half way through the 1/16", light(S_ESC), 0);
+    clock_ = 20270;
+    is("and on with the next", light(S_ESC), 0x7F0000);
+    k0_fx_set(FXS_CHARACTER + KFX_CHOP, 0, 20270); // 1/4
+    clock_ = 20450;
+    is("slower: still on after 200 ms of a beat, off after 300", light(S_ESC) == 0, 1);
+    k0_lights_pad_key(S_P1, false, 20460);
+    clock_ = 20600;
+    is("let go: over at the next 1/16", light(S_ESC), 0);
+    k0_lights_pad_key(S_P1, true, 21000);
+    k0_lights_pad_key(S_ENTER, true, 21010);
+    k0_lights_pad_key(S_P1, false, 21020);
+    clock_ = 21520;
+    is("Enter keeps it on", light(S_ESC), 0x7F0000);
+    k0_lights_pad_key(S_ENTER, false, 21530);
+    k0_lights_pad_key(S_ENTER, true, 21540);
+    clock_ = 22100;
+    is("and ends it", light(S_ESC), 0);
+    k0_fx_set(FXS_TEMPO, 600 >> 6, 23000);
+    k0_fx_set(FXS_TEMPO + 1, 600 & 63, 23000); // 60 bpm
+    k0_fx_set(FXS_BEAT, 60, 23000);
+    k0_lights_pad_key(S_P1, true, 23010);
+    clock_ = 23400;
+    is("half the tempo, half as fast: on", light(S_ESC), 0x7F0000);
+    clock_ = 23600;
+    is("and off", light(S_ESC), 0);
+    // Every effect, with every step of it and over a long time: nothing runs out of its tables.
+    for (int fx = 0; fx < K0_FXS; fx++) {
+        for (int step = 0; k0_fx_set(FXS_CHARACTER + fx, step, 24000); step++) {
+            k0_fx_set(FXS_KEPT + fx / 6, 1 << fx % 6, 24000);
+            for (int t = 0; t < 9000; t += 370) {
+                uint8_t rgb[3] = {0};
+                if (k0_lights_begin(24000 + t)) for (int led = 0; led < K0_LEDS; led++) k0_lights_led(led, rgb);
+            }
+        }
+        k0_fx_set(FXS_KEPT + fx / 6, 0, 24000);
+    }
+    is("a step out of range", k0_fx_set(FXS_CHARACTER, 7, 24000), 0);
+    k0_fx_set(FXS_MODE, 0, 40000);
+    clock_ = 42000;
+    is("FX mode off: the numpad's own light again", light(S_ESC), -1);
 
     printf("%d checks, %d failed\n", checks, failed);
     return failed != 0;
