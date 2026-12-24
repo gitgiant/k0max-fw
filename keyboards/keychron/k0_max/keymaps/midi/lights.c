@@ -99,7 +99,8 @@ void k0_lights_reset(void) {
     bool ok = stored[0] == PAD_STORED;
     for (uint8_t i = 1; i < sizeof stored; i++) ok &= stored[i] < K0_PAD_EFFECTS;
     memcpy(pad_effect, ok ? stored + 1 : pad_effect_first, sizeof pad_effect);
-    pads_on = pad_chords = 0;
+    pads_on    = 0;
+    pad_chords = 1; // until a synth says otherwise
     pad_tone = K0_TONE_MAX / 2;
 }
 

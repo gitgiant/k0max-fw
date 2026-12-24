@@ -690,6 +690,13 @@ int main(void) {
     // Number pad mode: the lights for a synth.
     start();
     is("nothing held: nothing drawn", light(S_P5), -1);
+    k0_lights_pad_key(S_P5, true, 0);
+    clock_ = 700;
+    is("chords until a synth says notes: rings from the key", light(S_P5) > 0 && light(S_ESC) > 0, 1);
+    k0_lights_pad_key(S_P5, false, 0);
+    k0_lights_reset();
+    k0_lights_pad_set(PAD_SET_CHORDS, 0);
+    clock_ = 0;
     k0_lights_pad_key(S_DOT, true, 0);
     is("a key without an effect", light(S_DOT), -1);
     k0_lights_pad_key(S_ENTER, true, 0);
