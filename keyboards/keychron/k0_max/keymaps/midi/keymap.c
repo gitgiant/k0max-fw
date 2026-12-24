@@ -217,8 +217,31 @@ static void fn_watch(uint16_t keycode, keyrecord_t *record) {
     fn_alone = false;
 }
 
+// The knob held down in number pad mode is F19 for as long as it is held, so that a host can tell pressed and turned
+// from turned: the volume keys share one report with mute, and would hide it. Mute comes as it is let go, if it was
+// not turned.
+static bool knob_down, knob_turned;
+
+static bool knob_watch(uint16_t keycode, keyrecord_t *record) {
+    if (record->event.type != KEY_EVENT) {
+        if (record->event.pressed) knob_turned = true;
+        return false;
+    }
+    if (keycode != KC_MUTE || (record->event.pressed ? get_highest_layer(layer_state) != NUM : !knob_down)) return false;
+    knob_down = record->event.pressed;
+    if (knob_down) {
+        knob_turned = false;
+        register_code(KC_F19);
+    } else {
+        unregister_code(KC_F19);
+        if (!knob_turned) tap_code_delay(KC_MUTE, 20);
+    }
+    return true;
+}
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     fn_watch(keycode, record);
+    if (knob_watch(keycode, record)) return false;
     // Host mode: the controller layer's keys and knob go to the host, Fn stays Fn. A key held
     // since before host mode came on is still the engine's when it is let go.
     if (k0_host() && get_highest_layer(layer_state) == MIDI && !IS_QK_MOMENTARY(keycode)) {
