@@ -25,7 +25,7 @@ void k0_port_program(uint8_t c, uint8_t n) { sprintf(log_ + strlen(log_), "progr
 void k0_port_transport(uint8_t what) { sprintf(log_ + strlen(log_), "transport %d;", what); }
 
 // Storage that outlives k0_init, as the numpad's does a power cycle.
-static uint8_t storage[K0_STORAGE_SIZE];
+static uint8_t storage[K0_STORAGE_SIZE + K0_LIGHTS_STORAGE];
 static int     storage_news, writes;
 void k0_port_read(uint16_t offset, void *data, uint16_t size) {
     if (offset + size > sizeof storage) failed++, printf("FAIL read past the end of storage\n");

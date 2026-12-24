@@ -57,6 +57,24 @@ F0 7D <protocol> <command> <payload…> F7
 | `32` | Press | slot, 1 down or 0 up | ACK. The key goes down or up as under a finger: its notes go out, its press rules light. The host must send the up. Refused (value) for a down while a number pad. Firmware 0.5 on |
 | `33` | Boot | `44 46 55` ("DFU") | ACK, then the numpad restarts into its bootloader, to be flashed. Firmware 0.8 on |
 
+### Over Bluetooth: the number pad's lights
+
+There is no SysEx over Bluetooth. What a host can send there is the keyboard's lock-light byte, and in
+number pad mode a synth sets the light effects with it (`k0_lights_link`, `lights.c`). **Not yet tried on
+the numpad:** that its Bluetooth module passes on all five bits, and how fast.
+
+A message is 6 steps, 40 ms apart, then 150 ms of rest. Each step is one byte: bit 1 (Caps Lock) is the
+clock, on in the first step and changing every step; bits 2 to 4 carry 3 bits of data; bit 0 (Num Lock)
+stays 0. The data, high bits first: what (6 bits), value (6 bits), check (6 bits:
+`(what * 5 + value * 3 + 42) & 63`). A gap of over 100 ms starts afresh. Nothing is answered, so send
+each message twice.
+
+| What | Value |
+|---|---|
+| 0 to 9: notes, chords, M1, Num, `/`, `*`, `-`, `+`, Enter, 0 | Its effect, stored in the numpad: 0 off, 1 glow, 2 ripple, 3 bloom, 4 rainbow, 5 spin, 6 breathe, 7 sparkle, 8 scan, 9 rings, 10 flip, 11 rise |
+| 16 | 1-9 play notes (0) or chords (1). Not stored |
+| 17 | How dark (0) or bright (14) the scale or chord is; 7 at power-on. Not stored |
+
 ### Host mode (firmware 0.9 on)
 
 Fn + knob press, or Select mode 2, turns host mode on; the same gesture, Select mode 0 or 1, or

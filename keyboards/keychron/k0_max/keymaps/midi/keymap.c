@@ -128,7 +128,7 @@ static void sysex_in(MidiDevice *device, uint16_t start, uint8_t length, uint8_t
 }
 
 // Profiles live in the keymap's own block of the settings storage (EECONFIG_USER_DATA_SIZE).
-_Static_assert(K0_STORAGE_SIZE <= EECONFIG_USER_DATA_SIZE, "profiles do not fit their storage");
+_Static_assert(K0_STORAGE_SIZE + K0_LIGHTS_STORAGE <= EECONFIG_USER_DATA_SIZE, "profiles do not fit their storage");
 
 void k0_port_read(uint16_t offset, void *data, uint16_t size) {
     eeprom_read_block(data, EECONFIG_USER_DATABLOCK + offset, size);
@@ -195,6 +195,11 @@ layer_state_t layer_state_set_user(layer_state_t state) {
     return state;
 }
 
+// The lock lights a host sets: a paired synth sends its light settings with them. Num Lock stays a lock light.
+bool led_update_user(led_t leds) {
+    return !k0_lights_link(leds.raw, timer_read32());
+}
+
 // Fn on its own in number pad mode: a tap is F17, a hold F18, sent as it is let go, so that Fn with another key
 // or the knob sends neither. Held for longer than FN_LONG, somebody had something else in mind.
 #define FN_HOLD 400
@@ -241,6 +246,9 @@ static bool knob_watch(uint16_t keycode, keyrecord_t *record) {
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     fn_watch(keycode, record);
+    if (record->event.type == KEY_EVENT && (!record->event.pressed || get_highest_layer(layer_state) == NUM)) {
+        k0_lights_pad_key(slot_at[record->event.key.row][record->event.key.col], record->event.pressed, timer_read32());
+    }
     if (knob_watch(keycode, record)) return false;
     // Host mode: the controller layer's keys and knob go to the host, Fn stays Fn. A key held
     // since before host mode came on is still the engine's when it is let go.

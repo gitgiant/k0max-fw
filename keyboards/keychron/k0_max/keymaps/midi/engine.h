@@ -271,7 +271,9 @@ void k0_port_cc(uint8_t channel, uint8_t controller, uint8_t value);
 void k0_port_program(uint8_t channel, uint8_t program);
 void k0_port_transport(uint8_t what); // enum k0_transport
 void k0_port_numpad(void);
-// Storage of K0_STORAGE_SIZE bytes that survives power-off.
+// After it in the storage: the number pad's light effects (lights.c).
+#define K0_LIGHTS_STORAGE 16
+// Storage of K0_STORAGE_SIZE + K0_LIGHTS_STORAGE bytes that survives power-off.
 void k0_port_read(uint16_t offset, void *data, uint16_t size);
 void k0_port_write(uint16_t offset, const void *data, uint16_t size);
 // Called once when the storage holds nothing of ours, before it is first written.

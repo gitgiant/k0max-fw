@@ -687,6 +687,60 @@ int main(void) {
     is("and is the number pad", mode, 1);
     k0_port_controller();
 
+    // Number pad mode: the lights for a synth.
+    start();
+    is("nothing held: nothing drawn", light(S_P5), -1);
+    k0_lights_pad_key(S_DOT, true, 0);
+    is("a key without an effect", light(S_DOT), -1);
+    k0_lights_pad_key(S_ENTER, true, 0);
+    k0_lights_pad_set(PAD_SET_TONE, K0_TONE_MAX);
+    is("Enter held is white", light(S_ENTER), 0x7F7F7F);
+    is("a chequerboard: one key on", light(S_P5), 0x7F0046);
+    is("the next off", light(S_P6), 0);
+    clock_ = 300;
+    is("then they swap", light(S_P5), 0);
+    is("both of them", light(S_P6), 0x7F0046);
+    k0_lights_pad_key(S_P5, true, 300);
+    is("a number played over it is white", light(S_P5), 0x7F7F7F);
+    is("and the effect goes on", light(S_P6), 0x7F0046);
+    k0_lights_pad_key(S_P5, false, 300);
+    k0_lights_pad_key(S_SLASH, true, 300);
+    is("/ as well: the last one draws", light(S_P7), 0x007F7F);
+    is("Enter is still white", light(S_ENTER), 0x7F7F7F);
+    k0_lights_pad_key(S_SLASH, false, 300);
+    clock_ = 900;
+    is("/ let go: Enter's effect again", light(S_P6), 0x7F0046);
+    k0_lights_pad_key(S_ENTER, false, 900);
+    clock_ = 1400;
+    is("all let go: nothing drawn", light(S_P5), -1);
+    is("an effect out of range", k0_lights_pad_set(PAD_NOTES, K0_PAD_EFFECTS), 0);
+    is("a thing out of range", k0_lights_pad_set(K0_PAD_THINGS, 0), 0);
+    k0_lights_pad_key(S_P5, true, 1400);
+    is("a note lights its key in the bright colour", light(S_P5), 0x7F6914);
+    is("not yet the far ones", light(S_ESC), -1);
+    k0_lights_pad_key(S_P5, false, 1400);
+    clock_ = 2100;
+    is("and it is over", light(S_P5), -1);
+    k0_lights_pad_set(PAD_SET_CHORDS, 1);
+    k0_lights_pad_set(PAD_SET_TONE, 0);
+    k0_lights_pad_key(S_P5, true, 2100);
+    clock_ = 3000;
+    is("a dark chord is blue and dim", light(S_P5), 0x00072D);
+    is("and holds the keys around it", light(S_P6) > 0, 1);
+    // The same settings by lock lights: 6 steps of 3 bits, Caps Lock as the clock.
+    uint8_t what = PAD_SET_TONE, value = K0_TONE_MAX, check = (what * 5 + value * 3 + 42) & 63;
+    uint8_t steps[6] = {what >> 3, what & 7, value >> 3, value & 7, check >> 3, check & 7};
+    for (int i = 0; i < 6; i++) k0_lights_link(steps[i] << 2 | (i % 2 ? 0 : 2), 3000 + 40 * i);
+    is("the tone came by the lock lights", light(S_P5), 0x7F6914);
+    steps[3] ^= 1;
+    for (int i = 0; i < 6; i++) k0_lights_link(steps[i] << 2 | (i % 2 ? 0 : 2), 4000 + 40 * i);
+    is("a damaged message changes nothing", light(S_P5), 0x7F6914);
+    k0_lights_pad_set(PAD_ENTER, PFX_GLOW);
+    k0_lights_reset();
+    k0_lights_pad_key(S_ENTER, true, 5000);
+    is("a chosen effect is still there after a restart", light(S_P5), 0);
+    is("Caps Lock by hand is no message", k0_lights_link(2, 5000) || k0_lights_link(0, 5500), 0);
+
     printf("%d checks, %d failed\n", checks, failed);
     return failed != 0;
 }

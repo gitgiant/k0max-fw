@@ -3,7 +3,8 @@
  * Plain C with no QMK in it, as engine.c. keymap.c asks it for each LED's colour once a frame, so
  * nothing here runs when a key is pressed beyond noting the press.
  *
- * From the bottom up: the numpad's own lighting, the host's layer, the press rules.
+ * From the bottom up: the numpad's own lighting, the host's layer, the press rules, the number pad's
+ * keys as a synth uses them.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -32,7 +33,7 @@ enum k0_level_style {
     K0_LEVEL_STYLES,
 };
 
-// Forgets the host's layer and every running effect.
+// Forgets the host's layer and every running effect, and reads the stored effects.
 void k0_lights_reset(void);
 
 // The host's layer. Colours are 0-255. A target is a slot or K0_T_PADS, K0_T_CONTROLS, K0_T_ALL
@@ -46,6 +47,47 @@ bool k0_lights_level(uint8_t target, uint8_t value, uint8_t style);
 
 // A key went down or up: starts and ends the live profile's press rules for it.
 void k0_lights_key(uint8_t slot, bool pressed, uint32_t now);
+
+// Number pad mode, for a synth that is paired: what a key is to it, each with an effect of its own.
+enum k0_pad_thing {
+    PAD_NOTES,  // 1-9 as single notes
+    PAD_CHORDS, // and as chords
+    PAD_M1,     // from here on the modifiers, while they are held
+    PAD_NUM,
+    PAD_SLASH,
+    PAD_STAR,
+    PAD_MINUS,
+    PAD_PLUS,
+    PAD_ENTER,
+    PAD_ZERO,
+    K0_PAD_THINGS,
+    PAD_SET_CHORDS = 16, // k0_lights_pad_set: 1-9 play notes (0) or chords (1)
+    PAD_SET_TONE,        // and how dark (0) or bright (K0_TONE_MAX) the scale or chord is
+};
+#define K0_TONE_MAX 14
+
+enum k0_pad_effect {
+    PFX_OFF,
+    PFX_GLOW,    // the key alone, fading as it is let go
+    PFX_RIPPLE,  // one ring from the key
+    PFX_BLOOM,   // light opens from the key and stays while it is held
+    PFX_RAINBOW, // colours drift across
+    PFX_SPIN,    // a beam turns round the 5
+    PFX_BREATHE, // all keys swell together
+    PFX_SPARKLE, // keys flash at random and fade
+    PFX_SCAN,    // a line runs down and up
+    PFX_RINGS,   // rings keep spreading from the key
+    PFX_FLIP,    // a chequerboard swaps over
+    PFX_RISE,    // waves roll up from the bottom
+    K0_PAD_EFFECTS,
+};
+
+void k0_lights_pad_key(uint8_t slot, bool pressed, uint32_t now);
+// The effect of a thing (stored: it survives power-off), or a PAD_SET_ value. False for one out of range.
+bool k0_lights_pad_set(uint8_t what, uint8_t value);
+// The same from a synth over Bluetooth, where a keyboard's lock lights are all a host can send
+// (docs/PROTOCOL.md, "Over Bluetooth"). True if the change was part of a message.
+bool k0_lights_link(uint8_t leds, uint32_t now);
 
 // Once a frame: k0_lights_begin, which returns false when there is nothing to draw, then
 // k0_lights_led for each LED, which returns false where the numpad's own light shows.
