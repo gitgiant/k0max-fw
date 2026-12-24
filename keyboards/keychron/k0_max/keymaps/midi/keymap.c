@@ -175,14 +175,50 @@ void housekeeping_task_user(void) {
     }
 }
 
-// The host's lights and the press rules, over whatever the numpad's own lighting drew. They
-// follow its brightness setting, and so its power limit.
-bool rgb_matrix_indicators_user(void) {
-    uint8_t rgb[3], val = rgb_matrix_get_val();
-    if (!k0_lights_begin(timer_read32())) return true;
-    for (uint8_t i = 0; i < K0_LEDS; i++) {
-        if (k0_lights_led(i, rgb)) rgb_matrix_set_color(i, rgb[0] * val / 255, rgb[1] * val / 255, rgb[2] * val / 255);
+// The numpad's own lighting, as it was sent to the LEDs (rules.mk): what ours blends with. Some of its effects send
+// only the LEDs that change, so it is also what has to be put back.
+static uint8_t own_light[RGB_MATRIX_LED_COUNT][3];
+static bool    drawing;
+
+void __real_snled27351_set_color(int index, uint8_t red, uint8_t green, uint8_t blue);
+void __real_snled27351_set_color_all(uint8_t red, uint8_t green, uint8_t blue);
+
+void __wrap_snled27351_set_color(int index, uint8_t red, uint8_t green, uint8_t blue) {
+    if (!drawing && index >= 0 && index < RGB_MATRIX_LED_COUNT) {
+        own_light[index][0] = red, own_light[index][1] = green, own_light[index][2] = blue;
     }
+    __real_snled27351_set_color(index, red, green, blue);
+}
+
+void __wrap_snled27351_set_color_all(uint8_t red, uint8_t green, uint8_t blue) {
+    for (uint8_t i = 0; i < RGB_MATRIX_LED_COUNT; i++) {
+        own_light[i][0] = red, own_light[i][1] = green, own_light[i][2] = blue;
+    }
+    __real_snled27351_set_color_all(red, green, blue);
+}
+
+// The host's lights, the press rules and the number pad's effects, over whatever the numpad's own lighting drew.
+// They follow its brightness setting, and so its power limit.
+bool rgb_matrix_indicators_user(void) {
+    static bool drew;
+    uint8_t     val = rgb_matrix_get_val();
+    bool        any = val && k0_lights_begin(timer_read32());
+    if (!any && !drew) return true;
+    drawing = true;
+    for (uint8_t i = 0; i < K0_LEDS; i++) {
+        uint8_t rgb[3];
+        for (uint8_t j = 0; j < 3; j++) { // at full brightness, rounded so that it comes back the same
+            uint32_t full = (own_light[i][j] * 255u + val - 1) / (val ? val : 1);
+            rgb[j]        = full > 255 ? 255 : full;
+        }
+        if (any && k0_lights_led(i, rgb)) {
+            rgb_matrix_set_color(i, rgb[0] * val / 255, rgb[1] * val / 255, rgb[2] * val / 255);
+        } else {
+            rgb_matrix_set_color(i, own_light[i][0], own_light[i][1], own_light[i][2]);
+        }
+    }
+    drawing = false;
+    drew    = any;
     return true;
 }
 

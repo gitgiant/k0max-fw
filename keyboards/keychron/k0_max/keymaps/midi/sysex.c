@@ -297,15 +297,12 @@ static uint8_t run(uint8_t command, const uint8_t *d, uint16_t n, uint32_t now, 
             if (n) return ST_LENGTH;
             // What the host's layer and the press rules show now: a colour for each LED, then
             // four bytes whose bits (LED 0 lowest) are set where they show anything at all.
-            uint8_t rgb[3], drawn[4] = {0};
+            uint8_t drawn[4] = {0};
             bool    any = k0_lights_begin(now);
             begin(CMD_LIGHTS);
             for (uint8_t i = 0; i < K0_LEDS; i++) {
-                if (!any || !k0_lights_led(i, rgb)) {
-                    rgb[0] = rgb[1] = rgb[2] = 0;
-                } else {
-                    drawn[i / 7] |= 1 << i % 7;
-                }
+                uint8_t rgb[3] = {0};
+                if (any && k0_lights_led(i, rgb)) drawn[i / 7] |= 1 << i % 7;
                 for (uint8_t j = 0; j < 3; j++) put(rgb[j] >> 1);
             }
             for (uint8_t i = 0; i < 4; i++) put(drawn[i]);

@@ -95,7 +95,8 @@ tools/serve.py    # http://localhost:8137/ for the numpad, http://localhost:8137
 ```
 
 In number pad mode the lights follow a synth's keys: M1, Num, `/`, `*`, `-`, `+`, Enter and 0 each run
-an effect of their own over the numpad while held, and 1-9 one for notes or chords. Fn + 0 turns all
+an effect of their own over the numpad while held, and 1-9 one for notes or chords; the colours keep moving and
+blend in and out of the numpad's own lighting. Fn + 0 turns all
 lights off. A paired synth can choose the effects ([docs/PROTOCOL.md](docs/PROTOCOL.md), "Over Bluetooth").
 
 A pad lights white as it is hit and fades (a press rule of the factory profiles; the numpad's

@@ -90,6 +90,7 @@ bool k0_lights_pad_set(uint8_t what, uint8_t value);
 bool k0_lights_link(uint8_t leds, uint32_t now);
 
 // Once a frame: k0_lights_begin, which returns false when there is nothing to draw, then
-// k0_lights_led for each LED, which returns false where the numpad's own light shows.
+// k0_lights_led for each LED: rgb holds the numpad's own light and is drawn over, so that effects come in and go
+// out over it. False where nothing is drawn.
 bool k0_lights_begin(uint32_t now);
 bool k0_lights_led(uint8_t led, uint8_t rgb[3]);
