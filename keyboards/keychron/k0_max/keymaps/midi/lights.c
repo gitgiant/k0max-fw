@@ -212,6 +212,28 @@ static uint32_t pad_in(const pad_t *p, uint32_t now) {
     return dt >= PAD_FADE ? 0 : p->from * (PAD_FADE - dt) / PAD_FADE;
 }
 
+// Rings from a key that is played: they are sent for as long as it is held, a tap sends one, and each runs on to the
+// edge after that.
+#define RING_MS 720 // from one to the next
+#define RING_STEP 40 // for a quarter key
+#define RING_OUT 300 // for the numpad's own light to come back behind the last one
+#define RING_FAR 27  // quarter keys: further than any key is from another
+
+static bool sends_rings(const pad_t *p) {
+    return p->what < PAD_M1 && pad_effect[p->what] == PFX_RINGS;
+}
+
+// When the last ring has left the key, from its press.
+static uint32_t rings_end(const pad_t *p, uint32_t now) {
+    return (((p->held ? now : p->at) - p->t0) / RING_MS + 1) * RING_MS;
+}
+
+// Let go, and nothing of it is left.
+static bool pad_over(const pad_t *p, uint32_t now) {
+    if (p->held || now - p->at < PAD_FADE) return false;
+    return !sends_rings(p) || now - p->t0 >= rings_end(p, now) + RING_STEP * RING_FAR + RING_OUT;
+}
+
 void k0_lights_pad_key(uint8_t slot, bool pressed, uint32_t now) {
     if (!pressed) {
         for (pad_t *p = pads; p < pads + pads_on; p++) {
@@ -226,7 +248,7 @@ void k0_lights_pad_key(uint8_t slot, bool pressed, uint32_t now) {
     if (what == K0_PAD_THINGS) return;
     pad_t p = {.slot = slot, .what = what, .held = 1, .t0 = now, .at = now};
     for (uint8_t i = 0; i < pads_on; i++) {
-        if (pads[i].slot != slot) continue;
+        if (pads[i].slot != slot || (sends_rings(&pads[i]) && !pads[i].held)) continue;
         p.from = pad_in(&pads[i], now); // still fading: on from there, a modifier's effect without a jump
         if (what >= PAD_M1 && p.from) p.t0 = pads[i].t0;
         pad_drop(i--);
@@ -280,7 +302,7 @@ static bool while_held(uint8_t effect) {
 
 bool k0_lights_begin(uint32_t now) {
     for (uint8_t i = 0; i < pads_on; i++) {
-        if (!pads[i].held && now - pads[i].at >= PAD_FADE) pad_drop(i--);
+        if (pad_over(&pads[i], now)) pad_drop(i--);
     }
     bool any = pads_on;
     frame_now = now;
@@ -407,8 +429,7 @@ static uint32_t pad_light(uint8_t effect, const pad_t *p, uint8_t slot, uint8_t 
             return off < 510 ? 255 - off / 2 : 0;
         }
         case PFX_RINGS: // plus whole periods, so that it never runs below zero
-            if (p->what < PAD_M1 && t < 40 * far) return 0; // what is played: the first ring sets out from the key
-            return triangle(t + 7200 - 40 * far, 720);
+            return triangle(t + 10 * RING_MS - RING_STEP * far, RING_MS);
         case PFX_FLIP:
             return ((x / 2 + y / 2 + t / 300) & 1) ? 255 : 0;
         case PFX_RISE:
@@ -434,6 +455,44 @@ static uint32_t pad_light(uint8_t effect, const pad_t *p, uint8_t slot, uint8_t 
 // Lays a colour over what is there: by = 255 hides that.
 static void mix(uint8_t rgb[3], const uint8_t over[3], uint32_t by) {
     for (uint8_t i = 0; i < 3; i++) rgb[i] = (rgb[i] * (255 - by) + over[i] * by) / 255;
+}
+
+// The rings of a key that is played. How bright they make a key, and how dark (0-255) it is around them: that comes
+// in as the key is pressed, and goes behind the last ring.
+static uint32_t rings_light(const pad_t *p, uint8_t slot, uint32_t *dark) {
+    uint32_t t = frame_now - p->t0, late = RING_STEP * pad_far(p, slot), end = late + rings_end(p, frame_now), light = 0;
+    *dark = t < PAD_IN ? t * 255 / PAD_IN : t < end ? 255 : t < end + RING_OUT ? 255 - (t - end) * 255 / RING_OUT : 0;
+    if (t >= late && t < end) {
+        light = triangle(t - late, RING_MS);
+        light = light * light / 255;
+    }
+    if (p->slot == slot) { // the key itself: at once, and out as it is let go
+        uint32_t dt = frame_now - p->at, own = p->held ? 255 : dt < PAD_FADE ? 255 - dt * 255 / PAD_FADE : 0;
+        if (own > light) light = own;
+    }
+    return light;
+}
+
+static bool rings_lay(uint8_t slot, uint8_t rgb[3], uint32_t by) {
+    static const uint8_t black[3] = {0};
+    uint32_t dark, most = 0;
+    bool     drawn = false;
+    for (const pad_t *p = pads; p < pads + pads_on; p++) {
+        if (!sends_rings(p)) continue;
+        rings_light(p, slot, &dark);
+        if (dark > most) most = dark;
+    }
+    if (most && by) mix(rgb, black, most * by / 255), drawn = true;
+    for (const pad_t *p = pads; p < pads + pads_on; p++) {
+        uint32_t light = sends_rings(p) ? rings_light(p, slot, &dark) * by / 255 : 0;
+        uint8_t  c[3];
+        if (!light) continue;
+        tone(p, slot, c);
+        for (uint8_t i = 0; i < 3; i++) c[i] = c[i] * (90 + pad_tone * 165 / K0_TONE_MAX) / 255;
+        mix(rgb, c, light);
+        drawn = true;
+    }
+    return drawn;
 }
 
 // Small lights on the move, that leave room for another modifier's effect under them.
@@ -486,10 +545,12 @@ static bool pad_led(uint8_t slot, uint8_t rgb[3]) {
     }
     for (const pad_t *p = pads; p < end; p++) {
         if (p->what >= PAD_M1) continue;
+        if (sends_rings(p)) continue;
         uint32_t in = pad_in(p, frame_now), dt = frame_now - p->at;
         if (p->slot == slot) in = p->held ? 255 : dt < PAD_FADE ? 255 - dt * 255 / PAD_FADE : 0; // the key itself: at once
         drawn |= pad_lay(p, pad_effect[p->what], slot, rgb, in * (255 - covered) / 255, 0);
     }
+    drawn |= rings_lay(slot, rgb, 255 - covered);
     uint32_t others = 0;
     for (uint8_t top = 0; top < 2; top++) { // the small lights over the rest, so that a bass and a lead show together
         for (const pad_t *p = pads; p < end; p++) {
