@@ -79,6 +79,10 @@ enum k0_pad_effect {
     PFX_RINGS,   // rings keep spreading from the key
     PFX_FLIP,    // a chequerboard swaps over
     PFX_RISE,    // waves roll up from the bottom
+    PFX_PUMP,    // a beat jumps up from the bottom row and sinks back
+    PFX_BOUNCE,  // a ball of light bounces about, over the other modifiers' effects
+    PFX_SWELL,   // one thick, slow ring after another from the key
+    PFX_DROPS,   // thin quick rings open here and there, over the other modifiers' effects
     K0_PAD_EFFECTS,
 };
 

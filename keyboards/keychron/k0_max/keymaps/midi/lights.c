@@ -47,8 +47,8 @@ static uint8_t pad_effect[K0_PAD_THINGS], pad_chords, pad_tone;
 
 static const uint8_t pad_effect_first[K0_PAD_THINGS] = {
     [PAD_NOTES] = PFX_RIPPLE, [PAD_CHORDS] = PFX_BLOOM,  [PAD_M1] = PFX_RAINBOW, [PAD_NUM] = PFX_SPIN,
-    [PAD_SLASH] = PFX_BREATHE, [PAD_STAR] = PFX_SPARKLE, [PAD_MINUS] = PFX_SCAN, [PAD_PLUS] = PFX_RINGS,
-    [PAD_ENTER] = PFX_FLIP,    [PAD_ZERO] = PFX_RISE,
+    [PAD_SLASH] = PFX_BREATHE, [PAD_STAR] = PFX_SPARKLE, [PAD_MINUS] = PFX_DROPS, [PAD_PLUS] = PFX_RINGS,
+    [PAD_ENTER] = PFX_FLIP,    [PAD_ZERO] = PFX_SWELL,
 };
 // The colour each modifier starts in (rainbow()): it goes round the circle from there while it is held.
 static const uint8_t mod_hue[K0_PAD_THINGS] = {
@@ -341,6 +341,39 @@ static void tone(const pad_t *p, uint8_t slot, uint8_t rgb[3]) {
     for (uint8_t i = 0; i < 3; i++) rgb[i] = (stops[to >> 8][i] * (256 - (to & 255)) + stops[(to >> 8) + 1][i] * (to & 255)) >> 8;
 }
 
+// Any number to one that looks random.
+static uint32_t scatter(uint32_t h) {
+    h *= 2654435761u, h ^= h >> 15, h *= 2246822519u;
+    return h ^ h >> 13;
+}
+
+// Drops: every 0.3 s a thin ring opens from another key, the first from the key pressed.
+static uint32_t drops(uint32_t t, uint8_t from, uint8_t slot) {
+    uint32_t most = 0;
+    for (uint8_t i = 0; i < 3 && i <= t / 300; i++) {
+        uint32_t n = t / 300 - i, dt = t - n * 300;
+        pad_t    drop = {.slot = n ? 1 + scatter(n) % K0_LEDS : from};
+        uint32_t far = pad_far(&drop, slot), front = dt / 70, off = far > front ? far - front : front - far;
+        uint32_t light = off < 4 ? (off < 2 ? 255 : 255 - (off - 1) * 80) * (1100 - dt) / 1100 : 0;
+        if (light > most) most = light;
+    }
+    return most;
+}
+
+// A ball of light with a tail, that starts at the - key and bounces off the edges.
+static uint32_t bounce(uint32_t t, uint8_t x, uint8_t y) {
+    uint32_t most = 0;
+    for (uint8_t i = 0; i < 4; i++) { // where it is, and was 70, 140 and 210 ms ago; in 1/16 of a half key
+        uint32_t at = t + 5 * 1700 * 1100 - i * 70;
+        int32_t  dx = (int32_t)(triangle(at + 550, 1100) * 8 * 16 / 255) - x * 16;
+        int32_t  dy = (int32_t)(triangle(at + 170, 1700) * 10 * 16 / 255) - y * 16;
+        if (i * 70 > t || dx > 40 || dx < -40 || dy > 40 || dy < -40) continue;
+        uint32_t off = isqrt(dx * dx + dy * dy), light = off < 40 ? (255 - off * 6) * (4 - i) / 4 : 0;
+        if (light > most) most = light;
+    }
+    return most;
+}
+
 // How bright (0-255) a key's effect makes a key, all the way in; the rainbow sets the colour too.
 static uint32_t pad_light(uint8_t effect, const pad_t *p, uint8_t slot, uint8_t rgb[3]) {
     uint8_t  x = place[slot][0], y = place[slot][1];
@@ -364,9 +397,8 @@ static uint32_t pad_light(uint8_t effect, const pad_t *p, uint8_t slot, uint8_t 
         case PFX_BREATHE:
             return triangle(t + 900, 1800);
         case PFX_SPARKLE: {
-            uint32_t at = t + slot * 97u, h = (at / 240 + 1) * 2654435761u ^ slot * 40503u;
-            h ^= h >> 15, h *= 2246822519u, h ^= h >> 13;
-            return h % 3 ? 0 : 255 - at % 240 * 255 / 240;
+            uint32_t at = t + slot * 97u;
+            return scatter((at / 240 + 1) * 64 + slot) % 3 ? 0 : 255 - at % 240 * 255 / 240;
         }
         case PFX_SCAN: {
             int32_t off = (int32_t)(triangle(t, 1200) * 10) - y * 255; // from the line to the key, 255 a half key
@@ -379,6 +411,19 @@ static uint32_t pad_light(uint8_t effect, const pad_t *p, uint8_t slot, uint8_t 
             return ((x / 2 + y / 2 + t / 300) & 1) ? 255 : 0;
         case PFX_RISE:
             return triangle(t + 9000 - 90 * (10 - y), 900);
+        case PFX_PUMP: { // up in a tenth of a second, then down
+            uint32_t beat = t % 700, level = beat < 100 ? beat * 255 / 100 : (700 - beat) * 255 / 600;
+            int32_t  light = level * 12 - (10 - y) * 255;
+            return light > 255 ? 255 : light > 70 ? light : y == 10 ? 70 : light > 0 ? light : 0;
+        }
+        case PFX_BOUNCE:
+            return bounce(t, x, y);
+        case PFX_SWELL: { // one thick ring, all the way out before the next
+            uint32_t beat = t % 1400, front = beat / 50, off = far > front ? far - front : front - far;
+            return off < 4 ? 255 : off < 12 ? 255 - (off - 3) * 28 : 0;
+        }
+        case PFX_DROPS:
+            return drops(t, p->slot, slot);
         default:
             return 0;
     }
@@ -389,9 +434,15 @@ static void mix(uint8_t rgb[3], const uint8_t over[3], uint32_t by) {
     for (uint8_t i = 0; i < 3; i++) rgb[i] = (rgb[i] * (255 - by) + over[i] * by) / 255;
 }
 
+// Small lights on the move, that leave room for another modifier's effect under them.
+static bool see_through(uint8_t effect) {
+    return effect == PFX_BOUNCE || effect == PFX_DROPS;
+}
+
 // One key's effect over what is there, `by` (0-255) as far in as it may be. The ones that start at the key let
-// what is there show where they give no light; the ones that move over the whole numpad hide it.
-static bool pad_lay(const pad_t *p, uint8_t effect, uint8_t slot, uint8_t rgb[3], uint32_t by) {
+// what is there show where they give no light; the ones that move over the whole numpad hide it. others: how far
+// other modifiers' effects cover it already.
+static bool pad_lay(const pad_t *p, uint8_t effect, uint8_t slot, uint8_t rgb[3], uint32_t by, uint32_t others) {
     uint8_t  c[3];
     uint32_t bright = 90 + pad_tone * 165 / K0_TONE_MAX; // dimmer in a dark scale
     if (p->what < PAD_M1) {
@@ -401,6 +452,13 @@ static bool pad_lay(const pad_t *p, uint8_t effect, uint8_t slot, uint8_t rgb[3]
     }
     uint32_t light = effect == PFX_OFF ? 0 : pad_light(effect, p, slot, c);
     light          = light * light / 255; // the eye sees dim light as brighter than it is
+    if (see_through(effect)) { // the dark around it lets the other modifiers' effects through
+        static const uint8_t black[3] = {0};
+        mix(rgb, black, by * (255 - others) / 255);
+        for (uint8_t i = 0; i < 3; i++) c[i] = c[i] * bright / 255;
+        mix(rgb, c, by * light / 255);
+        return by != 0;
+    }
     if (effect > PFX_BLOOM) {
         bright = bright * light / 255;
     } else {
@@ -424,10 +482,16 @@ static bool pad_led(uint8_t slot, uint8_t rgb[3]) {
         if (p->what >= PAD_M1 && pad_effect[p->what] != PFX_OFF && in > covered) covered = in;
     }
     for (const pad_t *p = pads; p < end; p++) {
-        if (p->what < PAD_M1) drawn |= pad_lay(p, pad_effect[p->what], slot, rgb, pad_in(p, frame_now) * (255 - covered) / 255);
+        if (p->what < PAD_M1) drawn |= pad_lay(p, pad_effect[p->what], slot, rgb, pad_in(p, frame_now) * (255 - covered) / 255, 0);
     }
-    for (const pad_t *p = pads; p < end; p++) {
-        if (p->what >= PAD_M1) drawn |= pad_lay(p, pad_effect[p->what], slot, rgb, pad_in(p, frame_now));
+    uint32_t others = 0;
+    for (uint8_t top = 0; top < 2; top++) { // the small lights over the rest, so that a bass and a lead show together
+        for (const pad_t *p = pads; p < end; p++) {
+            if (p->what < PAD_M1 || see_through(pad_effect[p->what]) != top) continue;
+            uint32_t in = pad_in(p, frame_now);
+            drawn |= pad_lay(p, pad_effect[p->what], slot, rgb, in, others);
+            if (pad_effect[p->what] != PFX_OFF && in > others) others = in;
+        }
     }
     for (const pad_t *p = pads; p < end; p++) {
         if (p->slot != slot || pad_effect[p->what] == PFX_OFF) continue;

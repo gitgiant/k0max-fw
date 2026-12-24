@@ -71,7 +71,7 @@ each message twice.
 
 | What | Value |
 |---|---|
-| 0 to 9: notes, chords, M1, Num, `/`, `*`, `-`, `+`, Enter, 0 | Its effect, stored in the numpad: 0 off, 1 glow, 2 ripple, 3 bloom, 4 rainbow, 5 spin, 6 breathe, 7 sparkle, 8 scan, 9 rings, 10 flip, 11 rise |
+| 0 to 9: notes, chords, M1, Num, `/`, `*`, `-`, `+`, Enter, 0 | Its effect, stored in the numpad: 0 off, 1 glow, 2 ripple, 3 bloom, 4 rainbow, 5 spin, 6 breathe, 7 sparkle, 8 scan, 9 rings, 10 flip, 11 rise, 12 pump, 13 bounce, 14 swell, 15 drops (firmware of Dec 24 on; older ones ignore them) |
 | 16 | 1-9 play notes (0) or chords (1). Not stored |
 | 17 | How dark (0) or bright (14) the scale or chord is; 7 at power-on. Not stored |
 
