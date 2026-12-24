@@ -46,7 +46,7 @@ static uint8_t pads_on;
 static uint8_t pad_effect[K0_PAD_THINGS], pad_chords, pad_tone;
 
 static const uint8_t pad_effect_first[K0_PAD_THINGS] = {
-    [PAD_NOTES] = PFX_RIPPLE, [PAD_CHORDS] = PFX_BLOOM,  [PAD_M1] = PFX_RAINBOW, [PAD_NUM] = PFX_SPIN,
+    [PAD_NOTES] = PFX_RIPPLE, [PAD_CHORDS] = PFX_RINGS,  [PAD_M1] = PFX_RAINBOW, [PAD_NUM] = PFX_SPIN,
     [PAD_SLASH] = PFX_BREATHE, [PAD_STAR] = PFX_SPARKLE, [PAD_MINUS] = PFX_DROPS, [PAD_PLUS] = PFX_RINGS,
     [PAD_ENTER] = PFX_FLIP,    [PAD_ZERO] = PFX_SWELL,
 };
@@ -406,6 +406,7 @@ static uint32_t pad_light(uint8_t effect, const pad_t *p, uint8_t slot, uint8_t 
             return off < 510 ? 255 - off / 2 : 0;
         }
         case PFX_RINGS: // plus whole periods, so that it never runs below zero
+            if (p->what < PAD_M1 && t < 40 * far) return 0; // what is played: the first ring sets out from the key
             return triangle(t + 7200 - 40 * far, 720);
         case PFX_FLIP:
             return ((x / 2 + y / 2 + t / 300) & 1) ? 255 : 0;
@@ -451,7 +452,8 @@ static bool pad_lay(const pad_t *p, uint8_t effect, uint8_t slot, uint8_t rgb[3]
         rainbow(mod_hue[p->what] + (frame_now - p->t0) * 256 / HUE_ROUND - pad_far(p, slot) * 2, c);
     }
     uint32_t light = effect == PFX_OFF ? 0 : pad_light(effect, p, slot, c);
-    light          = light * light / 255; // the eye sees dim light as brighter than it is
+    if (p->what < PAD_M1 && p->slot == slot && effect != PFX_OFF) light = 255; // the key played stays lit
+    light = light * light / 255; // the eye sees dim light as brighter than it is
     if (see_through(effect)) { // the dark around it lets the other modifiers' effects through
         static const uint8_t black[3] = {0};
         mix(rgb, black, by * (255 - others) / 255);
@@ -482,7 +484,10 @@ static bool pad_led(uint8_t slot, uint8_t rgb[3]) {
         if (p->what >= PAD_M1 && pad_effect[p->what] != PFX_OFF && in > covered) covered = in;
     }
     for (const pad_t *p = pads; p < end; p++) {
-        if (p->what < PAD_M1) drawn |= pad_lay(p, pad_effect[p->what], slot, rgb, pad_in(p, frame_now) * (255 - covered) / 255, 0);
+        if (p->what >= PAD_M1) continue;
+        uint32_t in = pad_in(p, frame_now), dt = frame_now - p->at;
+        if (p->slot == slot) in = p->held ? 255 : dt < PAD_FADE ? 255 - dt * 255 / PAD_FADE : 0; // the key itself: at once
+        drawn |= pad_lay(p, pad_effect[p->what], slot, rgb, in * (255 - covered) / 255, 0);
     }
     uint32_t others = 0;
     for (uint8_t top = 0; top < 2; top++) { // the small lights over the rest, so that a bass and a lead show together

@@ -746,7 +746,7 @@ int main(void) {
     is("a dark chord is blue and dim", light(S_P5), 0x00072C);
     clock_ = 3000;
     is("its colour moves while it is held", light(S_P5) != 0x00072C, 1);
-    is("and lights the keys around it", light(S_P6) > 0, 1);
+    is("and rings go out from it", light(S_P6) > 0, 1);
     // A modifier pressed again while it fades goes on from there.
     k0_lights_pad_key(S_PLUS, true, 2100);
     k0_lights_pad_key(S_PLUS, false, 2700);
