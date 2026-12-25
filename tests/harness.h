@@ -20,6 +20,7 @@ void k0_port_numpad(void) {
 }
 void    k0_port_controller(void) { mode = 0; }
 void    k0_port_bootloader(void) { strcat(log_, "bootloader;"); }
+void    k0_port_lights(bool on) { strcat(log_, on ? "lights on;" : "lights off;"); }
 uint8_t k0_port_mode(void) { return mode; }
 void k0_port_program(uint8_t c, uint8_t n) { sprintf(log_ + strlen(log_), "program %d %d;", c, n); }
 void k0_port_transport(uint8_t what) { sprintf(log_ + strlen(log_), "transport %d;", what); }

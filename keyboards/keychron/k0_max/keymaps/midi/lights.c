@@ -41,12 +41,14 @@ typedef struct {
 #define PADS 12
 #define PAD_IN 150
 #define PAD_STORED 0xA1
-_Static_assert(1 + K0_PAD_THINGS <= K0_LIGHTS_STORAGE, "the effects do not fit their storage");
+#define PAD_DARK_AT (K0_STORAGE_SIZE + 1 + K0_PAD_THINGS) // PAD_DARK here: a synth turned the lights off
+#define PAD_DARK 0xD1
+_Static_assert(2 + K0_PAD_THINGS <= K0_LIGHTS_STORAGE, "the effects do not fit their storage");
 #define PAD_FADE 500
 
 static pad_t   pads[PADS];
 static uint8_t pads_on;
-static uint8_t pad_effect[K0_PAD_THINGS], pad_chords, pad_tone;
+static uint8_t pad_effect[K0_PAD_THINGS], pad_chords, pad_tone, pad_dark;
 
 static const uint8_t pad_effect_first[K0_PAD_THINGS] = {
     [PAD_NOTES] = PFX_RIPPLE, [PAD_CHORDS] = PFX_RINGS,  [PAD_M1] = PFX_RAINBOW, [PAD_NUM] = PFX_SPIN,
@@ -92,6 +94,7 @@ void k0_lights_reset(void) {
     bool ok = stored[0] == PAD_STORED;
     for (uint8_t i = 1; i < sizeof stored; i++) ok &= stored[i] < K0_PAD_EFFECTS;
     memcpy(pad_effect, ok ? stored + 1 : pad_effect_first, sizeof pad_effect);
+    k0_port_read(PAD_DARK_AT, &pad_dark, 1);
     k0_fx_reset();
     pads_on    = 0;
     pad_chords = 1; // until a synth says otherwise
@@ -267,6 +270,13 @@ bool k0_lights_pad_set(uint8_t what, uint8_t value) {
         pad_chords = value;
     } else if (what == PAD_SET_TONE && value <= K0_TONE_MAX) {
         pad_tone = value;
+    } else if (what == PAD_SET_LIGHTS && value < 2) {
+        // Only a change counts: a synth says it at each connection, and Fn + 0 in between stays as it was set.
+        uint8_t dark = value ? 0 : PAD_DARK;
+        if ((pad_dark == PAD_DARK) == !value) return true;
+        pad_dark = dark;
+        k0_port_write(PAD_DARK_AT, &dark, 1);
+        k0_port_lights(value);
     } else {
         return false;
     }

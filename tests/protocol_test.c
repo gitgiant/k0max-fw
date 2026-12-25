@@ -830,6 +830,20 @@ int main(void) {
     is("a chosen effect is still there after a restart", light(S_ENTER) > 0 && light(S_P5) == -1, 1);
     is("Caps Lock by hand is no message", k0_lights_link(2, 9900) || k0_lights_link(0, 10400), 0);
 
+    // All the lights, from a synth that says it at each connection.
+    log_[0] = 0;
+    k0_lights_pad_set(PAD_SET_LIGHTS, 1);
+    sent("on already, whatever Fn + 0 did", "");
+    k0_lights_pad_set(PAD_SET_LIGHTS, 0);
+    k0_lights_pad_set(PAD_SET_LIGHTS, 0);
+    k0_lights_pad_set(PAD_NOTES, PFX_GLOW);
+    k0_lights_reset();
+    k0_lights_pad_set(PAD_SET_LIGHTS, 0);
+    sent("off once, also over a restart", "lights off;");
+    k0_lights_pad_set(PAD_SET_LIGHTS, 1);
+    sent("on again", "lights on;");
+    is("neither on nor off", k0_lights_pad_set(PAD_SET_LIGHTS, 2), 0);
+
     // A synth's live effects: the keys are effects, and the lights keep its beat.
     k0_lights_reset();
     what = FXS_MODE, value = 1, check = (what * 5 + value * 3 + 42) & 63;

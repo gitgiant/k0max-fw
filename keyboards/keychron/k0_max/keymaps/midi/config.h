@@ -30,6 +30,11 @@
 #define BOOTMAGIC_LITE_ROW 5
 #define BOOTMAGIC_LITE_COLUMN 0
 
+// On battery and paired, the lights go off this many seconds after the last key or click (Keychron: 600). The chip
+// sleeps from then on; any key brings both back.
+#undef CONNECTED_BACKLIGHT_DISABLE_TIMEOUT
+#define CONNECTED_BACKLIGHT_DISABLE_TIMEOUT 120
+
 // Room for the 8 profiles and the custom scales and chords (engine.h, K0_STORAGE_SIZE), and some
 // to grow into.
 #define EECONFIG_USER_DATA_SIZE 4096

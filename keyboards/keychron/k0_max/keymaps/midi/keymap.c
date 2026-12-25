@@ -99,6 +99,11 @@ void k0_port_numpad(void) {
     layer_on(NUM);
 }
 
+void k0_port_lights(bool on) {
+    if (on) rgb_matrix_enable();
+    else rgb_matrix_disable();
+}
+
 void k0_port_program(uint8_t channel, uint8_t program) {
     midi_send_programchange(&midi_device, channel - 1, program);
 }

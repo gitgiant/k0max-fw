@@ -82,6 +82,7 @@ each message twice.
 | 40 | The DJ filter: 0 dark, 20 off, 40 thin |
 | 41 to 43 | The effects that stay on with no key held: 16 bits, the lowest 6 first |
 | 44 to 52 | What M1, M2 and M3 play: the same, 3 messages each |
+| 53 | All the lights on (1) or off (0), kept over a power-off. Only a change counts, so repeating it leaves Fn + `0` as it was set |
 
 ### Host mode (firmware 0.9 on)
 

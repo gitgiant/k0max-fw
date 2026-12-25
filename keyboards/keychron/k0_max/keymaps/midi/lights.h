@@ -63,6 +63,7 @@ enum k0_pad_thing {
     K0_PAD_THINGS,
     PAD_SET_CHORDS = 16, // k0_lights_pad_set: 1-9 play notes (0) or chords (1)
     PAD_SET_TONE,        // and how dark (0) or bright (K0_TONE_MAX) the scale or chord is
+    PAD_SET_LIGHTS = 53, // every light on the numpad on (1) or off (0); up to 52 are fxlights.h's
 };
 #define K0_TONE_MAX 14
 
