@@ -42,7 +42,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         MO(FN),  SLOT,             SLOT,    SLOT ),
 
     // M1-M4 are F13-F16: ordinary keys no computer uses, for a synth that is paired over Bluetooth.
-    // Fn alone sends one too when it is let go: F17 after a tap, F18 after a hold (fn_alone).
+    // Fn is one too: F17 for a tap, F18 for as long as it is held (fn_watch).
     [NUM] = LAYOUT_tenkey_27(
         KC_MUTE, KC_ESC,  KC_DEL,  KC_TAB,  KC_BSPC,
         KC_F13,  KC_NUM,  KC_PSLS, KC_PAST, KC_PMNS,
@@ -54,7 +54,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     // Keychron's Fn layer, plus: left column octave up/down and channel up/down,
     // Fn + minus switches between controller and number pad, Fn + plus is all notes off,
     // Fn + Enter restarts into the bootloader for flashing, Fn + knob press toggles host mode
-    // (lighting on / off stays on Fn + 0).
+    // (lighting on / off stays on Fn + 0). From number pad mode: M1 and M4 held, then Fn (fn_watch).
     [FN] = LAYOUT_tenkey_27(
         HOST_TG, BT_HST1, BT_HST2, BT_HST3, P2P4G,
         MI_OCTU, UG_NEXT, UG_VALU, UG_HUEU, TG(NUM),
@@ -166,7 +166,10 @@ void k0_port_bootloader(void) {
     boot_at = timer_read32() | 1;
 }
 
+static void fn_tick(void);
+
 void housekeeping_task_user(void) {
+    fn_tick();
     k0_tick(timer_read32());
     k0_sysex_tick();
     if (boot_at && timer_elapsed32(boot_at) > 200) {
@@ -236,26 +239,48 @@ bool led_update_user(led_t leds) {
     return !k0_lights_link(leds.raw, timer_read32());
 }
 
-// Fn on its own in number pad mode: a tap is F17, a hold F18, sent as it is let go, so that Fn with another key
-// or the knob sends neither. Held for longer than FN_LONG, somebody had something else in mind.
-#define FN_HOLD 400
-#define FN_LONG 2500
-static bool     fn_alone;
+// Fn in number pad mode is a key of the synth's: a tap is F17, sent as it is let go. Held it is F18 until it is let
+// go, from FN_HOLD on or from the first key that plays, so that a synth can record what is played meanwhile: the other
+// keys stay the number pad's. The Fn layer (lights, Bluetooth, the bootloader, back to the controller) is there only if
+// M1 and M4 are both down when Fn is pressed: nobody does that while playing. In controller mode Fn is as ever.
+#define FN_HOLD 300
+static bool     fn_down, fn_alone, fn_held, m1_down, m4_down;
 static uint32_t fn_at;
 
-static void fn_watch(uint16_t keycode, keyrecord_t *record) {
+static void fn_record(void) {
+    if (fn_held) return;
+    fn_held = true;
+    register_code(KC_F18);
+}
+
+// True if it took the key.
+static bool fn_watch(uint16_t keycode, keyrecord_t *record) {
+    const bool pressed = record->event.pressed;
     if (keycode != MO(FN)) {
-        if (record->event.pressed) fn_alone = false;
-        return;
+        if (record->event.type == KEY_EVENT) {
+            uint8_t slot = slot_at[record->event.key.row][record->event.key.col];
+            if (slot == S_M1) m1_down = pressed;
+            if (slot == S_M4) m4_down = pressed;
+            if (pressed && fn_down && record->event.key.row > 0 && record->event.key.col > 0) fn_record(); // before the key's own report
+        }
+        if (pressed) fn_alone = false;
+        return false;
     }
-    if (record->event.pressed) {
-        fn_alone = get_highest_layer(layer_state) == NUM;
-        fn_at    = timer_read32();
-        return;
+    if (pressed) {
+        if (get_highest_layer(layer_state) != NUM || (m1_down && m4_down)) return false;
+        fn_down = fn_alone = true;
+        fn_at   = timer_read32();
+        return true;
     }
-    uint32_t held = timer_elapsed32(fn_at);
-    if (fn_alone && held < FN_LONG) tap_code_delay(held < FN_HOLD ? KC_F17 : KC_F18, 20);
-    fn_alone = false;
+    if (!fn_down) return false;
+    if (fn_held) unregister_code(KC_F18);
+    else if (fn_alone) tap_code_delay(KC_F17, 20);
+    fn_down = fn_alone = fn_held = false;
+    return true;
+}
+
+static void fn_tick(void) {
+    if (fn_down && timer_elapsed32(fn_at) >= FN_HOLD) fn_record();
 }
 
 // The knob held down in number pad mode is F19 for as long as it is held, so that a host can tell pressed and turned
@@ -281,7 +306,7 @@ static bool knob_watch(uint16_t keycode, keyrecord_t *record) {
 }
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
-    fn_watch(keycode, record);
+    if (fn_watch(keycode, record)) return false;
     if (record->event.type == KEY_EVENT && (!record->event.pressed || get_highest_layer(layer_state) == NUM)) {
         k0_lights_pad_key(slot_at[record->event.key.row][record->event.key.col], record->event.pressed, timer_read32());
     }

@@ -20,7 +20,7 @@ controller layer are ignored, as the slot table owns it):
 | Layer | Keys | Knob |
 |---|---|---|
 | Controller (at power-on) | See below | Controller 30, value 0 to 127, 2 a click, starting from 64. Pushed in and turned: controller 31 |
-| Number pad | The stock keys, M1-M4 as F13-F16; Fn alone, let go: F17 (tap), F18 (held 0.4 s) | Volume; F19 while pressed, mute if not turned |
+| Number pad | The stock keys, M1-M4 as F13-F16; Fn: F17 (tap), F18 (while held, from 0.3 s or the next key on) | Volume; F19 while pressed, mute if not turned |
 | Fn (hold the bottom-left key) | See below | RGB brightness |
 
 Controller layer, factory profiles (C major, pad 0 is note 60, channel 1, velocity 127):
@@ -122,6 +122,10 @@ Fn layer, added to Keychron's (its Bluetooth, 2.4 G, RGB and media keys are unch
 | `+` | All notes off |
 | Enter | Restart into the bootloader (for flashing) |
 | Knob press | Host mode on / off: the keys and the knob go to the host (a synth, say) instead of playing, and it lights them ([docs/PROTOCOL.md](docs/PROTOCOL.md)). Lighting on / off is still on Fn + `0` |
+
+In number pad mode Fn is one of the synth's keys (F17, F18), and the others go on playing while it is held. The Fn
+layer is there with **M1 and M4 held down first, then Fn**: lights, Bluetooth, the bootloader, back to the controller.
+In controller mode, as after a start, Fn alone is enough.
 
 Nothing here knows about any one synth: the receiver decides what a note or the controller means.
 
