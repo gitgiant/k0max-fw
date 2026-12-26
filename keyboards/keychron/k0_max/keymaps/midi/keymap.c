@@ -369,3 +369,12 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     }
     return true;
 }
+
+// The C library's rand() brings its printf and malloc along, 3.6 KB for the one effect that uses it (Digital Rain).
+// Like the library's, this one runs from 0 to RAND_MAX (31 bits).
+_Static_assert(RAND_MAX == 0x7FFFFFFF, "rand() below gives 31 bits");
+int rand(void) {
+    static uint32_t seed = 1;
+    seed = seed * 1664525 + 1013904223;
+    return seed >> 1;
+}
