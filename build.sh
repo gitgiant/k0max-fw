@@ -9,6 +9,14 @@ cd "$(dirname "$0")"
 PATH="$PWD/.venv/bin:$PWD/.toolchain/arm/bin:$PATH"
 export PATH
 make -C qmk_firmware keychron/k0_max:midi QMK_USERSPACE="$PWD" SKIP_GIT=yes
+# The settings are saved from here on (config.h, WEAR_LEVELING_BACKING_SIZE). Firmware in there is erased with them.
+SETTINGS_AT=$((0x15800))
+size=$(($(wc -c < keychron_k0_max_midi.bin)))
+if [ "$size" -gt "$SETTINGS_AT" ]; then
+    echo "The firmware is $size bytes and runs into the settings at $SETTINGS_AT: not flashed." >&2
+    exit 1
+fi
+echo "Room left before the settings: $((SETTINGS_AT - size)) bytes"
 if [ "$1" = flash ]; then
     if ! dfu-util -l | grep -q 0483:df11; then
         .venv-tools/bin/python tools/k0.py dfu

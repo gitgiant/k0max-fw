@@ -17,11 +17,13 @@
 // Turning while the knob is pushed in sends this controller instead.
 #define KNOB_PUSH_CC 31
 
-// Settings storage enlarged from 2 KB to 8 KB for profiles (resets saved settings once).
+// Settings storage enlarged from 2 KB to 4 KB for profiles (a new size resets saved settings once). It takes the flash's
+// last 8 KB, from SETTINGS_AT in build.sh, and the firmware has to end before that: with 16 KB (to 2026-12-25) the firmware
+// grew into it, and the first erase of the settings took part of the firmware with it.
 #undef WEAR_LEVELING_LOGICAL_SIZE
 #undef WEAR_LEVELING_BACKING_SIZE
-#define WEAR_LEVELING_LOGICAL_SIZE 8192
-#define WEAR_LEVELING_BACKING_SIZE 16384
+#define WEAR_LEVELING_LOGICAL_SIZE 4096
+#define WEAR_LEVELING_BACKING_SIZE 8192
 
 // Recovery: holding Fn (bottom-left) while plugging in clears the saved settings and starts the
 // bootloader. Keychron's firmware has this on Esc, which is a pad here.
@@ -37,4 +39,4 @@
 
 // Room for the 8 profiles and the custom scales and chords (engine.h, K0_STORAGE_SIZE), and some
 // to grow into.
-#define EECONFIG_USER_DATA_SIZE 4096
+#define EECONFIG_USER_DATA_SIZE 3072
